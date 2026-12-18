@@ -27,4 +27,17 @@ On phones and tablets: drag to aim, and use the on-screen SHOOT, HIDE, PEEK, SCO
 ## Tech
 A single `index.html`: Three.js r147 from jsDelivr, procedural models, textures and sound. No build step and no install.
 
-Custom GLB models can be plugged in later: set `ASSETS.enabled = true` in the script and add the files under `models/` (`player_black.glb`, `player_khaki.glb`, `sniper_rifle.glb`, `rooftop_arena.glb`, `construction_arena.glb`, `destructible_crates.glb`).
+Arena models are built in Blender and loaded as GLB from `models/` (the game falls back to its procedural models if they are missing):
+- `models/rooftop_arena.glb`: Rooftop Duel props, parapets, watch-posts and the surrounding city, with photo textures
+- `models/rooftop_ao.jpg`: baked ambient occlusion for the rooftop (second UV set)
+- `models/sky_sunset_1k.hdr`: image-based lighting and reflections
+
+The game keeps its own invisible colliders, so shots and cover behave the same as before.
+
+### Rebuilding the arena in Blender
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python art/build_rooftop.py
+```
+This takes about 2–3 minutes. Set `FAST=1` for a quick low-quality bake. The source textures in `art/textures/` are CC0 from [Poly Haven](https://polyhaven.com). The script also saves `art/rooftop_arena.blend` so you can open it in Blender, but that file is not committed.
+
+Models for the characters and the construction arena can be added the same way: list them in `ASSETS.files` in `index.html` (keys: `ghost`, `ranger`, `rifle`, `construction`).

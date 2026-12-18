@@ -332,6 +332,7 @@ body.touch #ammo{bottom:var(--bot)}
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/RGBELoader.js"></script>
 <script>
 'use strict';
 /* =====================================================================
@@ -340,11 +341,14 @@ body.touch #ammo{bottom:var(--bot)}
    character + rifle models · pose/IK · arenas · cover/destructibles ·
    effects · combat · fighter · enemy AI · turn manager · camera · input ·
    UI screens · main loop.
-   GLB hook: set ASSETS.enabled = true and publish files under models/.
+   GLB hook: arena / character models live under models/ (built by art/*.py in Blender).
+   Supported keys: ghost, ranger, rifle (characters) and rooftop, construction (arenas).
    ===================================================================== */
-const ASSETS = { enabled:false, base:'models/', files:{
-  ghost:'player_black.glb', ranger:'player_khaki.glb', rifle:'sniper_rifle.glb',
-  rooftop:'rooftop_arena.glb', construction:'construction_arena.glb', crates:'destructible_crates.glb' }, loaded:{} };
+const ASSETS = { enabled:true, base:'models/',
+  files:{ rooftop:'rooftop_arena.glb' },
+  aoMaps:{ rooftop:'rooftop_ao.jpg' },      // baked ambient occlusion on the arena's 2nd UV set
+  envMaps:{ rooftop:'sky_sunset_1k.hdr' },  // image-based lighting + reflections
+  loaded:{}, ao:{}, env:{}, ready:null };
 
 const $ = s => document.querySelector(s);
 const V3 = THREE.Vector3;
@@ -729,13 +733,14 @@ function buildRooftop(g){
   // clutter
   mbox(1.6,.12,1.1,std({map:TEX.crate,color:0x9a7a55}),-5.3,.06,7.5,g,'wood');mbox(1.6,.12,1.1,std({map:TEX.crate,color:0x9a7a55}),5.3,.06,-7.5,g,'wood');
   // city
-  cityRing(g,{count:IS_TOUCH?90:150,rMin:26,rMax:170,clearX:17,clearZ:28,baseY:-45,hMin:26,hMax:60,tint:0xb3a497,lit:true});
-  mbox(800,.5,800,std({color:0x2a2622,roughness:1}),0,-45,0,g,null,{cast:false});
+  const glb=!!ASSETS.loaded.rooftop; // Blender city covers the inner ring; procedural blocks only far out
+  cityRing(g,{count:glb?(IS_TOUCH?60:110):(IS_TOUCH?90:150),rMin:glb?102:26,rMax:glb?210:170,clearX:17,clearZ:28,baseY:-45,hMin:26,hMax:60,tint:0xb3a497,lit:true}).userData.keep=true;
+  mbox(800,.5,800,std({color:0x2a2622,roughness:1}),0,-45,0,g,null,{cast:false}).userData.keep=true;
   // lights / sky — low sunset behind the rival
   const sunDir=new V3(-.25,.07,-1);
   world.sky=makeSky(0x29305e,0xf0905a,0x2d2430,0xffb070,sunDir);g.add(world.sky);
   scene.fog=new THREE.Fog(new THREE.Color(0xd9876b).convertSRGBToLinear(),60,420);
-  setupLights(g,{sky:0xffc29a,ground:0x3a3442,hemiI:.62,sun:0xffbb80,sunI:2.6,sunPos:new V3(-7,11,-15),fill:0x7f8cff,fillI:.25});
+  setupLights(g,{sky:0xffc29a,ground:0x3a3442,hemiI:glb&&ASSETS.env.rooftop?.38:.62,sun:0xffbb80,sunI:2.6,sunPos:new V3(-7,11,-15),fill:0x7f8cff,fillI:.25});
   renderer.toneMappingExposure=1.0;
   // destructible cover
   const cov={baseW:2.4,baseH:.75,baseMat:'concrete',topW:2.2,top:['crate','crate','crate']};
@@ -819,25 +824,45 @@ const ARENAS={
     tip:'Sandbags take three hits; plywood takes two. Shoot the mid-field screens to open the side lanes.'}
 };
 function buildWorld(key){
-  if(world.group){scene.remove(world.group);disposeTree(world.group);}
-  clearCovers();world.solids=[];
-  world.group=new THREE.Group();scene.add(world.group);world.cfg=ARENAS[key];
+  if(world.group){if(world.glb)world.group.remove(world.glb);scene.remove(world.group);disposeTree(world.group);}
+  clearCovers();world.solids=[];world.glb=null;
+  world.group=new THREE.Group();scene.add(world.group);world.cfg=ARENAS[key];world.key=key;
   world.specs=ARENAS[key].build(world.group);
+  const A=ASSETS.loaded[key];
+  // with a Blender model the procedural props become invisible colliders (raycasts ignore .visible)
+  if(A)world.group.traverse(o=>{if(o.isMesh&&!o.userData.keep&&o!==world.sky)o.visible=false;});
   world.group.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh){o.matrixAutoUpdate=false;o.updateMatrix();}});
   world.group.updateMatrixWorld(true);
-  if(ASSETS.loaded[key]){const s=ASSETS.loaded[key].scene;world.group.add(s);} // visual dressing; procedural colliders stay
+  if(A){prepGLB(key,A.scene);world.group.add(A.scene);world.glb=A.scene;}
+  scene.environment=(A&&ASSETS.env[key])||null;
   buildCovers();
+}
+function prepGLB(key,root){
+  if(root.userData.prepped)return;root.userData.prepped=true;
+  const ao=ASSETS.ao[key];
+  root.traverse(o=>{if(!o.isMesh)return;
+    const m=o.material,see=m.name==='glass'||m.name==='winlit';
+    o.castShadow=!see;o.receiveShadow=true;
+    if(ao&&o.geometry.attributes.uv2){m.aoMap=ao;m.aoMapIntensity=1;}
+    m.envMapIntensity=.55;m.needsUpdate=true;});
 }
 
 /* ---------------- destructible cover ---------------- */
 const PIECE={crate:{hp:70,kind:'wood'},plywood:{hp:45,kind:'wood'},sandbag:{hp:105,kind:'sand'},screen:{hp:60,kind:'wood'},base:{hp:Infinity,kind:'concrete'}};
 function clearCovers(){if(world.coverGroup){scene.remove(world.coverGroup);disposeTree(world.coverGroup);}world.pieces=[];world.coverGroup=null;}
+// materials from the arena GLB (photo textures), reused on the procedural destructible cover
+function glbMats(){const A=ASSETS.loaded[world.key];if(!A)return {};if(A.mats)return A.mats;const o={};
+  A.scene.traverse(n=>{if(n.isMesh&&n.name.startsWith('R_'))o[n.material.name]=n.material;});return A.mats=o;}
+function realMat(src,rx,ry,color){const r=t=>t?rep(t,rx,ry):null;
+  return std({map:r(src.map),normalMap:r(src.normalMap),roughnessMap:r(src.roughnessMap),color,roughness:1,metalness:0});}
 function buildCovers(){
-  clearCovers();world.coverGroup=new THREE.Group();scene.add(world.coverGroup);
+  clearCovers();world.coverGroup=new THREE.Group();scene.add(world.coverGroup);const GM=glbMats();
   for(const s of world.specs){
     const grp=new THREE.Group();grp.position.set(s.x,s.y,s.z);if(s.ry)grp.rotation.y=s.ry;world.coverGroup.add(grp);
     let mat,visible=true,piece_tm=null;
-    if(s.type==='base')mat=std({map:rep(s.mat==='block'?TEX.block:TEX.concrete,1,.5),color:s.mat==='block'?0xc9c5bd:0xb4ada3,roughness:.9});
+    if(s.type==='base'&&GM.concrete)mat=realMat(GM.concrete,s.w/2.5,s.h/2.5,0xd8d2c8);
+    else if(s.type==='base')mat=std({map:rep(s.mat==='block'?TEX.block:TEX.concrete,1,.5),color:s.mat==='block'?0xc9c5bd:0xb4ada3,roughness:.9});
+    else if(s.type==='crate'&&GM.wood)mat=realMat(GM.wood,s.w/1.4,s.h/1.4,0xd9b083);
     else if(s.type==='crate')mat=std({map:TEX.crate,color:0xffffff,roughness:.85});
     else if(s.type==='plywood'||s.type==='screen')mat=std({map:TEX.plywood,color:0xffffff,roughness:.8});
     else {mat=std({color:0x000000});visible=false;}
@@ -847,7 +872,7 @@ function buildCovers(){
         b.position.set(-s.w/2+(i+.5)*s.w/per+(r%2?.06:-.06),.11+r*(s.h/rows),0);b.castShadow=b.receiveShadow=true;grp.add(b);}}
     if(s.type==='screen'){const post=std({color:0x5a4632,roughness:.9});[-1,1].forEach(k=>{const p=new THREE.Mesh(new THREE.BoxGeometry(.09,s.h+.1,.09),post);p.position.set(k*(s.w/2-.05),(s.h+.1)/2,.06);p.castShadow=true;grp.add(p);});
       const foot=new THREE.Mesh(new THREE.BoxGeometry(s.w,.12,.6),std({color:0x8a8780,roughness:.9}));foot.position.y=.06;grp.add(foot);}
-    if(s.type==='crate'){const tm=std({map:TEX.wood,color:0x6a4524,roughness:.85});const t=.035,bw=.07;
+    if(s.type==='crate'){const tm=GM.wood?realMat(GM.wood,.5,.5,0x8a5a32):std({map:TEX.wood,color:0x6a4524,roughness:.85});const t=.035,bw=.07;
       [s.d/2+t/2,-s.d/2-t/2].forEach(z=>{[[s.w,bw,0,s.h-bw/2],[s.w,bw,0,bw/2]].forEach(([w,h,x,y])=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,t),tm);b.position.set(x,y,z);b.castShadow=true;grp.add(b);});
         [-1,1].forEach(k=>{const b=new THREE.Mesh(new THREE.BoxGeometry(bw,s.h-bw*2,t),tm);b.position.set(k*(s.w/2-bw/2),s.h/2,z);b.castShadow=true;grp.add(b);});
         const L=Math.hypot(s.w-bw*2,s.h-bw*2),br=new THREE.Mesh(new THREE.BoxGeometry(L,bw*.85,t),tm);br.position.set(0,s.h/2,z);br.rotation.z=Math.atan2(s.h-bw*2,s.w-bw*2)*(z>0?1:-1);grp.add(br);});
@@ -861,7 +886,9 @@ function buildCovers(){
 function damagePiece(piece,dmg,hit){
   if(!piece.alive||piece.max===Infinity)return false;
   piece.hp-=dmg;const r=clamp(piece.hp/piece.max,0,1);
-  if(piece.mesh.visible){piece.mesh.material.color.setRGB(.45+.55*r,.42+.58*r,.4+.6*r);}if(piece.trim){const k=.55+.45*r;piece.trim.color.setRGB(.416*k,.27*k,.14*k);}
+  // darken toward a scorched tone as hp drops, relative to each material's own base colour
+  if(piece.mesh.visible){const m=piece.mesh.material,c0=m.userData.c0||(m.userData.c0=m.color.clone());m.color.copy(c0).multiply(new THREE.Color(.45+.55*r,.42+.58*r,.4+.6*r));}
+  if(piece.trim){const m=piece.trim,c0=m.userData.c0||(m.userData.c0=m.color.clone()),k=.55+.45*r;m.color.copy(c0).multiplyScalar(k);}
   piece.grp.rotation.y+=rand(-.04,.04);piece.grp.position.x+=rand(-.015,.015);
   if(piece.type==='sandbag'){const bags=piece.grp.children.filter(c=>c!==piece.mesh&&c.visible);const lose=Math.round(bags.length*(1-r))-0;for(let i=bags.length-1;i>=0&&bags.length-i<=lose/2;i--){bags[i].visible=false;}}
   if(piece.hp<=0){destroyPiece(piece);return true;}
@@ -1288,6 +1315,7 @@ const TIPS=['Your shot ends your turn. Make it count, then you are back in cover
 async function deploy(){
   SND.init();show('loading');const bar=$('#load-bar'),st=$('#load-step');$('#load-title').textContent=ARENAS[G.arena].name;$('#load-tip').textContent=ARENAS[G.arena].tip+' '+pick(TIPS);
   const step=async(p,txt,fn)=>{st.textContent=txt;bar.style.width=p+'%';await new Promise(r=>setTimeout(r,120));fn&&fn();await new Promise(r=>setTimeout(r,16));};
+  if(ASSETS.ready){st.textContent='Loading models';bar.style.width='8%';await ASSETS.ready;}
   await step(15,'Building arena',()=>{if(world.cfg!==ARENAS[G.arena])buildWorld(G.arena);});
   await step(40,'Placing cover',()=>buildCovers());
   await step(65,'Briefing operators',()=>applySkins());
@@ -1353,15 +1381,20 @@ function updateHUD(dt){
 
 /* ---------------- boot + loop ---------------- */
 async function loadAssets(){
-  if(!ASSETS.enabled||!THREE.GLTFLoader)return;const L=new THREE.GLTFLoader();
-  await Promise.all(Object.entries(ASSETS.files).map(([k,f])=>L.loadAsync(ASSETS.base+f).then(g=>{ASSETS.loaded[k]=g;}).catch(()=>{})));
-  if(Object.keys(ASSETS.loaded).length){applySkins();buildWorld(G.arena);}
+  if(!ASSETS.enabled||!THREE.GLTFLoader)return;const L=new THREE.GLTFLoader(),TL=new THREE.TextureLoader(),warn=f=>e=>console.warn('asset failed',f,e);
+  const jobs=Object.entries(ASSETS.files).map(([k,f])=>L.loadAsync(ASSETS.base+f).then(g=>{ASSETS.loaded[k]=g;}).catch(warn(f)));
+  Object.entries(ASSETS.aoMaps).forEach(([k,f])=>jobs.push(TL.loadAsync(ASSETS.base+f).then(t=>{t.flipY=false;ASSETS.ao[k]=t;}).catch(warn(f))));
+  if(THREE.RGBELoader)Object.entries(ASSETS.envMaps).forEach(([k,f])=>jobs.push(new THREE.RGBELoader().loadAsync(ASSETS.base+f).then(t=>{
+    const pm=new THREE.PMREMGenerator(renderer);ASSETS.env[k]=pm.fromEquirectangular(t).texture;t.dispose();pm.dispose();}).catch(warn(f))));
+  await Promise.all(jobs);
+  const skins=['ghost','ranger','rifle'].some(k=>ASSETS.loaded[k]);
+  if(G.state!=='play'){if(skins)applySkins();if(Object.keys(ASSETS.loaded).length)buildWorld(G.arena);}
 }
 buildWorld(G.arena);
 player=new Fighter(true,G.skin);enemy=new Fighter(false,'ranger');fighters.push(player,enemy);
 AI.me=enemy;AI.foe=player;enemy.onHit=()=>AI.onHit();
 $('#you-name').textContent=SKINS[player.skin].name;$('#foe-name').textContent=SKINS[enemy.skin].name;
-show('menu');loadAssets();
+show('menu');ASSETS.ready=loadAssets();
 let last=performance.now(),fpsN=0,fpsT=0;
 function tick(dt){
   const live=!G.paused;
