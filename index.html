@@ -383,7 +383,13 @@ body.touch #ammo{bottom:var(--bot)}
    GLB hook: arena / character models live under models/ (built by art/*.py in Blender).
    Supported keys: ghost, ranger, rifle (characters) and rooftop, construction (arenas).
    ===================================================================== */
-const ASSETS = { enabled:true, base:'models/',
+// Models come from jsDelivr (fast global CDN mirror of this GitHub repo), pinned to the commit
+// that last changed models/ so caches never serve stale files. art/pin_models.sh updates MODELS_REV.
+// Local dev (localhost) and any CDN failure fall back to the copy next to index.html.
+const MODELS_REV='15f1762c1a304daecc9c555c54a2e57319505401';
+const MODELS_CDN='https://cdn.jsdelivr.net/gh/AhmedIftikhar02/Sniper-Duel-Game@'+MODELS_REV+'/models/';
+const LOCAL_DEV=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)||location.protocol==='file:';
+const ASSETS = { enabled:true, bases:LOCAL_DEV?['models/']:[MODELS_CDN,'models/'],
   // per arena: Blender model, baked ambient occlusion (2nd UV set), image-based lighting.
   // Each arena loads only when it is first needed (boot, arena pick or deploy).
   arenas:{
@@ -1441,13 +1447,15 @@ function arenaReady(key){return !ASSETS.enabled||!THREE.GLTFLoader||!ASSETS.aren
 // loads one arena's files once; ASSETS.prog[key].frac() is byte-weighted (sizes from Content-Length)
 function loadArena(key){
   if(arenaReady(key))return Promise.resolve();if(ASSETS.jobs[key])return ASSETS.jobs[key];
-  const A=ASSETS.arenas[key],base=ASSETS.base,warn=f=>e=>console.warn('asset failed',f,e);
+  const A=ASSETS.arenas[key],warn=f=>e=>console.warn('asset failed',f,e);
+  // try each base in turn (CDN first, then this site)
+  const fetchAny=(load,f,onP)=>ASSETS.bases.reduce((pr,b,i)=>i===0?load(b+f,onP):pr.catch(()=>load(b+f,onP)),null);
   const P=ASSETS.prog[key]={files:{},done:false,frac(){let l=0,t=0;for(const k in this.files){const f=this.files[k];t+=f.t;l+=Math.min(f.l,f.t);}return t?l/t:0;}};
   const track=f=>{P.files[f]={l:0,t:1e6};return e=>{if(!e)return;if(e.lengthComputable&&e.total)P.files[f].t=e.total;P.files[f].l=e.loaded;};};
   const fin=f=>v=>{P.files[f].l=P.files[f].t;return v;};
-  const jobs=[gltfLoader().loadAsync(base+A.glb,track(A.glb)).then(fin(A.glb)).then(g=>{ASSETS.loaded[key]=g;}).catch(warn(A.glb))];
-  if(A.ao)jobs.push(loadImageTex(base+A.ao,track(A.ao)).then(fin(A.ao)).then(t=>{t.flipY=false;ASSETS.ao[key]=t;}).catch(warn(A.ao)));
-  if(A.env&&THREE.RGBELoader)jobs.push(new THREE.RGBELoader().loadAsync(base+A.env,track(A.env)).then(fin(A.env)).then(t=>{
+  const jobs=[fetchAny((u,p)=>gltfLoader().loadAsync(u,p),A.glb,track(A.glb)).then(fin(A.glb)).then(g=>{ASSETS.loaded[key]=g;}).catch(warn(A.glb))];
+  if(A.ao)jobs.push(fetchAny(loadImageTex,A.ao,track(A.ao)).then(fin(A.ao)).then(t=>{t.flipY=false;ASSETS.ao[key]=t;}).catch(warn(A.ao)));
+  if(A.env&&THREE.RGBELoader)jobs.push(fetchAny((u,p)=>new THREE.RGBELoader().loadAsync(u,p),A.env,track(A.env)).then(fin(A.env)).then(t=>{
     const pm=new THREE.PMREMGenerator(renderer);ASSETS.env[key]=pm.fromEquirectangular(t).texture;t.dispose();pm.dispose();}).catch(warn(A.env)));
   return ASSETS.jobs[key]=Promise.all(jobs).then(()=>{P.done=true;});
 }

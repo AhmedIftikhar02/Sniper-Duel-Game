@@ -41,4 +41,14 @@ The selected arena loads behind a full-screen loader at startup, and the other a
 ```
 Each one takes about 2 minutes. Set `FAST=1` for a quick low-quality bake. Shared helpers (materials, mesh builder, AO bake, export) are in `art/common.py`. The source textures in `art/textures/` are CC0 from [Poly Haven](https://polyhaven.com). The scripts also save `art/<arena>_arena.blend` so you can open them in Blender, but those files are not committed.
 
+### Model delivery (CDN)
+On the live site the models load from [jsDelivr](https://www.jsdelivr.com), a fast CDN that mirrors this GitHub repo. `MODELS_REV` in `index.html` pins them to the commit that last changed `models/`, so a cached old version is never served. If the CDN fails, the game loads the copy from this site instead. On `localhost` it always uses the local `models/` folder.
+
+After you rebuild models:
+```bash
+git add models && git commit -m "Rebuild arena models" && git push
+sh art/pin_models.sh
+git commit -am "Pin models to the new commit" && git push
+```
+
 Character models can be added the same way later (keys `ghost`, `ranger`, `rifle`).
