@@ -22,7 +22,8 @@
 html,body{height:100%;margin:0;overflow:hidden;background:var(--ink);color:var(--text);font-family:var(--f-ui);font-size:15px;
   touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;transition:opacity .5s ease}
+#stage.wait{opacity:0}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .screen{position:fixed;inset:0;display:flex;padding:var(--top) var(--gut-r) var(--bot) var(--gut-l);box-sizing:border-box;z-index:10;pointer-events:none}
@@ -1394,7 +1395,11 @@ buildWorld(G.arena);
 player=new Fighter(true,G.skin);enemy=new Fighter(false,'ranger');fighters.push(player,enemy);
 AI.me=enemy;AI.foe=player;enemy.onHit=()=>AI.onHit();
 $('#you-name').textContent=SKINS[player.skin].name;$('#foe-name').textContent=SKINS[enemy.skin].name;
-show('menu');ASSETS.ready=loadAssets();
+show('menu');
+// keep the 3D view hidden until the arena's Blender model is in, so the procedural stand-in never flashes
+if(ASSETS.enabled&&ASSETS.files[G.arena])canvas.classList.add('wait');
+const reveal=()=>canvas.classList.remove('wait');
+ASSETS.ready=loadAssets().finally(()=>{requestAnimationFrame(()=>requestAnimationFrame(reveal));setTimeout(reveal,400);});
 let last=performance.now(),fpsN=0,fpsT=0;
 function tick(dt){
   const live=!G.paused;
