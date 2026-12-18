@@ -27,17 +27,18 @@ On phones and tablets: drag to aim, and use the on-screen SHOOT, HIDE, PEEK, SCO
 ## Tech
 A single `index.html`: Three.js r147 from jsDelivr, procedural models, textures and sound. No build step and no install.
 
-Arena models are built in Blender and loaded as GLB from `models/` (the game falls back to its procedural models if they are missing):
-- `models/rooftop_arena.glb`: Rooftop Duel props, parapets, watch-posts and the surrounding city, with photo textures (meshes are Draco-compressed and decoded in the browser with `THREE.DRACOLoader`)
-- `models/rooftop_ao.jpg`: baked ambient occlusion for the rooftop (second UV set)
-- `models/sky_sunset.hdr`: image-based lighting and reflections
+Arena models are built in Blender and loaded as GLB from `models/` (the game falls back to its procedural models if they are missing). Each arena has three files:
+- `models/<arena>_arena.glb`: props, buildings and the surrounding town with photo textures (meshes are Draco-compressed and decoded in the browser with `THREE.DRACOLoader`)
+- `models/<arena>_ao.jpg`: baked ambient occlusion (second UV set)
+- `models/sky_sunset.hdr` (Rooftop) and `models/sky_midday.hdr` (Construction Site): image-based lighting and reflections
 
-The game keeps its own invisible colliders, so shots and cover behave the same as before.
+The selected arena loads behind a full-screen loader at startup, and the other arena downloads quietly afterwards. If you pick an arena before its files have arrived, the loader shows again until it is ready. The game keeps its own invisible colliders, so shots and cover behave the same as before.
 
-### Rebuilding the arena in Blender
+### Rebuilding the arenas in Blender
 ```bash
 /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python art/build_rooftop.py
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python art/build_construction.py
 ```
-This takes about 2–3 minutes. Set `FAST=1` for a quick low-quality bake. The source textures in `art/textures/` are CC0 from [Poly Haven](https://polyhaven.com). The script also saves `art/rooftop_arena.blend` so you can open it in Blender, but that file is not committed.
+Each one takes about 2 minutes. Set `FAST=1` for a quick low-quality bake. Shared helpers (materials, mesh builder, AO bake, export) are in `art/common.py`. The source textures in `art/textures/` are CC0 from [Poly Haven](https://polyhaven.com). The scripts also save `art/<arena>_arena.blend` so you can open them in Blender, but those files are not committed.
 
-Models for the characters and the construction arena can be added the same way: list them in `ASSETS.files` in `index.html` (keys: `ghost`, `ranger`, `rifle`, `construction`).
+Character models can be added the same way later (keys `ghost`, `ranger`, `rifle`).

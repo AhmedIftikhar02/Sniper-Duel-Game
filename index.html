@@ -384,15 +384,18 @@ body.touch #ammo{bottom:var(--bot)}
    Supported keys: ghost, ranger, rifle (characters) and rooftop, construction (arenas).
    ===================================================================== */
 const ASSETS = { enabled:true, base:'models/',
-  files:{ rooftop:'rooftop_arena.glb' },
-  aoMaps:{ rooftop:'rooftop_ao.jpg' },      // baked ambient occlusion on the arena's 2nd UV set
-  envMaps:{ rooftop:'sky_sunset.hdr' },     // image-based lighting + reflections
-  loaded:{}, ao:{}, env:{}, ready:null };
+  // per arena: Blender model, baked ambient occlusion (2nd UV set), image-based lighting.
+  // Each arena loads only when it is first needed (boot, arena pick or deploy).
+  arenas:{
+    rooftop:{ glb:'rooftop_arena.glb', ao:'rooftop_ao.jpg', env:'sky_sunset.hdr' },
+    construction:{ glb:'construction_arena.glb', ao:'construction_ao.jpg', env:'sky_midday.hdr' } },
+  loaded:{}, ao:{}, env:{}, jobs:{}, prog:{} };
 
 const $ = s => document.querySelector(s);
 const BOOT={p:0,
   set(p,txt){p=Math.max(this.p,Math.min(100,p));this.p=p;const v=Math.floor(p);
     $('#boot-fill').style.width=p+'%';$('#boot-pct').textContent=v+'%';$('#boot').setAttribute('aria-valuenow',v);if(txt)$('#boot-step').textContent=txt;},
+  show(){this.p=0;this.set(0);$('#boot').classList.remove('out');},
   hide(){$('#boot').classList.add('out');}};
 BOOT.set(8,'Loading 3D arena');
 const V3 = THREE.Vector3;
@@ -846,12 +849,13 @@ function buildConstruction(g){
   // trees + low city
   const treeG=new THREE.ConeGeometry(2.4,7,8);treeG.translate(0,5,0);const trees=new THREE.InstancedMesh(treeG,std({color:0x40602f,roughness:1}),40);let ti=0;
   for(let i=0;i<60&&ti<40;i++){const a=Math.random()*Math.PI*2,r=rand(30,70),x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.abs(x)<14&&z>-40&&z<30)continue;m4.compose(new V3(x,0,z),new THREE.Quaternion(),new V3(1,rand(.8,1.4),1));trees.setMatrixAt(ti++,m4);}trees.count=ti;g.add(trees);
-  cityRing(g,{count:IS_TOUCH?60:100,rMin:70,rMax:220,clearX:40,clearZ:60,baseY:0,hMin:8,hMax:38,tint:0xd2cbc1,lit:false});
+  const glb=!!ASSETS.loaded.construction; // Blender town covers the inner ring; procedural blocks only far out
+  cityRing(g,{count:glb?(IS_TOUCH?40:70):(IS_TOUCH?60:100),rMin:glb?150:70,rMax:glb?260:220,clearX:40,clearZ:60,baseY:0,hMin:8,hMax:38,tint:0xd2cbc1,lit:false}).userData.keep=true;
   // sky
   const sunDir=new V3(.45,.55,-.7);
   world.sky=makeSky(0x3f7fcf,0xd8e6f0,0xa59c8e,0xfff2d0,sunDir);g.add(world.sky);
   scene.fog=new THREE.Fog(new THREE.Color(0xcfdde8).convertSRGBToLinear(),70,480);
-  setupLights(g,{sky:0xcfe3ff,ground:0x8a7a62,hemiI:.75,sun:0xfff0d6,sunI:2.4,sunPos:new V3(10,16,-12),fill:0xbfd2ff,fillI:.3});
+  setupLights(g,{sky:0xcfe3ff,ground:0x8a7a62,hemiI:glb&&ASSETS.env.construction?.45:.75,sun:0xfff0d6,sunI:2.4,sunPos:new V3(10,16,-12),fill:0xbfd2ff,fillI:.3});
   renderer.toneMappingExposure=1.0;
   // cover — different layout: cement base, plywood / sandbag / plywood top
   const cov={baseW:2.5,baseH:.6,baseMat:'block',topW:2.3,top:['plywood','sandbag','plywood']};
@@ -904,10 +908,12 @@ function buildCovers(){
   for(const s of world.specs){
     const grp=new THREE.Group();grp.position.set(s.x,s.y,s.z);if(s.ry)grp.rotation.y=s.ry;world.coverGroup.add(grp);
     let mat,visible=true,piece_tm=null;
-    if(s.type==='base'&&GM.concrete)mat=realMat(GM.concrete,s.w/2.5,s.h/2.5,0xd8d2c8);
+    const baseSrc=s.mat==='block'?(GM.block||GM.concrete):GM.concrete;
+    if(s.type==='base'&&baseSrc)mat=realMat(baseSrc,s.w/(s.mat==='block'?1.6:2.5),s.h/(s.mat==='block'?1.6:2.5),0xd8d2c8);
     else if(s.type==='base')mat=std({map:rep(s.mat==='block'?TEX.block:TEX.concrete,1,.5),color:s.mat==='block'?0xc9c5bd:0xb4ada3,roughness:.9});
     else if(s.type==='crate'&&GM.wood)mat=realMat(GM.wood,s.w/1.4,s.h/1.4,0xd9b083);
     else if(s.type==='crate')mat=std({map:TEX.crate,color:0xffffff,roughness:.85});
+    else if((s.type==='plywood'||s.type==='screen')&&GM.plywood)mat=realMat(GM.plywood,s.w/2.4,s.h/2.4,0xffffff);
     else if(s.type==='plywood'||s.type==='screen')mat=std({map:TEX.plywood,color:0xffffff,roughness:.8});
     else {mat=std({color:0x000000});visible=false;}
     const col=new THREE.Mesh(new THREE.BoxGeometry(s.w,s.h,s.d),mat);col.position.y=s.h/2;col.castShadow=visible;col.receiveShadow=true;col.visible=visible;grp.add(col);
@@ -1350,7 +1356,7 @@ function renderArenas(){
   const box=$('#arena-cards');box.innerHTML='';
   Object.entries(ARENAS).forEach(([k,a],i)=>{const b=document.createElement('button');b.className='card';b.setAttribute('aria-pressed',k===G.arena);
     b.innerHTML=`<span class="eyebrow">Map ${i+1} · ${a.sub}</span><h3>${a.name}</h3><span class="meta">${a.desc}</span>`;
-    b.onclick=()=>{SND.init();SND.ui();if(G.arena!==k){G.arena=k;buildWorld(k);placeMenuFighters();}renderArenas();};box.append(b);});
+    b.onclick=()=>{SND.init();SND.ui();if(G.arena!==k){G.arena=k;if(arenaReady(k)){buildWorld(k);placeMenuFighters();}else openArena(k,'Loading '+ARENAS[k].name).then(()=>placeMenuFighters());}renderArenas();};box.append(b);});
   const seg=$('#diff-seg');seg.innerHTML='';Object.entries(DIFF).forEach(([k,d])=>{const b=document.createElement('button');b.textContent=d.label;b.setAttribute('aria-pressed',k===G.diff);b.onclick=()=>{G.diff=k;SND.ui();renderArenas();};seg.append(b);});
 }
 function applySkins(){player.skin=G.skin;enemy.skin=G.skin==='ghost'?'ranger':'ghost';player.build();enemy.build();player.reset();enemy.reset();$('#you-name').textContent=SKINS[player.skin].name;$('#foe-name').textContent=SKINS[enemy.skin].name;}
@@ -1359,8 +1365,8 @@ const TIPS=['Your shot ends your turn. Make it count, then you are back in cover
 async function deploy(){
   SND.init();show('loading');const bar=$('#load-bar'),st=$('#load-step');$('#load-title').textContent=ARENAS[G.arena].name;$('#load-tip').textContent=ARENAS[G.arena].tip+' '+pick(TIPS);
   const step=async(p,txt,fn)=>{st.textContent=txt;bar.style.width=p+'%';await new Promise(r=>setTimeout(r,120));fn&&fn();await new Promise(r=>setTimeout(r,16));};
-  if(ASSETS.ready){st.textContent='Loading models';bar.style.width='8%';await ASSETS.ready;}
-  await step(15,'Building arena',()=>{if(world.cfg!==ARENAS[G.arena])buildWorld(G.arena);});
+  if(!arenaReady(G.arena)){st.textContent='Loading models';bar.style.width='8%';await loadArena(G.arena);}
+  await step(15,'Building arena',()=>{if(world.cfg!==ARENAS[G.arena]||(ASSETS.loaded[G.arena]&&!world.glb))buildWorld(G.arena);});
   await step(40,'Placing cover',()=>buildCovers());
   await step(65,'Briefing operators',()=>applySkins());
   await step(85,'Compiling shaders',()=>renderer.compile(scene,camera));
@@ -1427,36 +1433,43 @@ function updateHUD(dt){
 // image texture via FileLoader so its download reports progress like the other files
 function loadImageTex(url,onP){return new THREE.FileLoader().setResponseType('blob').loadAsync(url,onP).then(b=>new Promise((res,rej)=>{
   const im=new Image(),u=URL.createObjectURL(b);im.onload=()=>{URL.revokeObjectURL(u);const t=new THREE.Texture(im);t.needsUpdate=true;res(t);};im.onerror=rej;im.src=u;}));}
-async function loadAssets(){
-  if(!ASSETS.enabled||!THREE.GLTFLoader)return;const L=new THREE.GLTFLoader(),warn=f=>e=>console.warn('asset failed',f,e);
-  // arena meshes are Draco-compressed by art/build_rooftop.py
-  if(THREE.DRACOLoader)L.setDRACOLoader(new THREE.DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/libs/draco/gltf/'));
-  // byte-weighted progress over every file (sizes come from Content-Length as soon as each download starts)
-  // once every byte is in, the browser still decodes meshes and textures: say so, so 92% never looks stuck
-  const prog={},report=()=>{let l=0,t=0;for(const k in prog){t+=prog[k].t;l+=Math.min(prog[k].l,prog[k].t);}
-    BOOT.set(8+84*(t?l/t:0),t&&l>=t*.999?'Preparing arena':'Loading 3D arena');};
-  const track=f=>{prog[f]={l:0,t:1e6};return e=>{if(!e)return;if(e.lengthComputable&&e.total)prog[f].t=e.total;prog[f].l=e.loaded;report();};};
-  const fin=f=>v=>{prog[f].l=prog[f].t;report();return v;};
-  const jobs=Object.entries(ASSETS.files).map(([k,f])=>L.loadAsync(ASSETS.base+f,track(f)).then(fin(f)).then(g=>{ASSETS.loaded[k]=g;}).catch(warn(f)));
-  Object.entries(ASSETS.aoMaps).forEach(([k,f])=>jobs.push(loadImageTex(ASSETS.base+f,track(f)).then(fin(f)).then(t=>{t.flipY=false;ASSETS.ao[k]=t;}).catch(warn(f))));
-  if(THREE.RGBELoader)Object.entries(ASSETS.envMaps).forEach(([k,f])=>jobs.push(new THREE.RGBELoader().loadAsync(ASSETS.base+f,track(f)).then(fin(f)).then(t=>{
-    const pm=new THREE.PMREMGenerator(renderer);ASSETS.env[k]=pm.fromEquirectangular(t).texture;t.dispose();pm.dispose();}).catch(warn(f))));
-  await Promise.all(jobs);
-  const skins=['ghost','ranger','rifle'].some(k=>ASSETS.loaded[k]);
-  if(G.state!=='play'){if(skins)applySkins();if(Object.keys(ASSETS.loaded).length)buildWorld(G.arena);}
+let gltf=null;
+function gltfLoader(){if(gltf)return gltf;gltf=new THREE.GLTFLoader();
+  // arena meshes are Draco-compressed by art/common.py
+  if(THREE.DRACOLoader)gltf.setDRACOLoader(new THREE.DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/libs/draco/gltf/'));return gltf;}
+function arenaReady(key){return !ASSETS.enabled||!THREE.GLTFLoader||!ASSETS.arenas[key]||!!(ASSETS.prog[key]&&ASSETS.prog[key].done);}
+// loads one arena's files once; ASSETS.prog[key].frac() is byte-weighted (sizes from Content-Length)
+function loadArena(key){
+  if(arenaReady(key))return Promise.resolve();if(ASSETS.jobs[key])return ASSETS.jobs[key];
+  const A=ASSETS.arenas[key],base=ASSETS.base,warn=f=>e=>console.warn('asset failed',f,e);
+  const P=ASSETS.prog[key]={files:{},done:false,frac(){let l=0,t=0;for(const k in this.files){const f=this.files[k];t+=f.t;l+=Math.min(f.l,f.t);}return t?l/t:0;}};
+  const track=f=>{P.files[f]={l:0,t:1e6};return e=>{if(!e)return;if(e.lengthComputable&&e.total)P.files[f].t=e.total;P.files[f].l=e.loaded;};};
+  const fin=f=>v=>{P.files[f].l=P.files[f].t;return v;};
+  const jobs=[gltfLoader().loadAsync(base+A.glb,track(A.glb)).then(fin(A.glb)).then(g=>{ASSETS.loaded[key]=g;}).catch(warn(A.glb))];
+  if(A.ao)jobs.push(loadImageTex(base+A.ao,track(A.ao)).then(fin(A.ao)).then(t=>{t.flipY=false;ASSETS.ao[key]=t;}).catch(warn(A.ao)));
+  if(A.env&&THREE.RGBELoader)jobs.push(new THREE.RGBELoader().loadAsync(base+A.env,track(A.env)).then(fin(A.env)).then(t=>{
+    const pm=new THREE.PMREMGenerator(renderer);ASSETS.env[key]=pm.fromEquirectangular(t).texture;t.dispose();pm.dispose();}).catch(warn(A.env)));
+  return ASSETS.jobs[key]=Promise.all(jobs).then(()=>{P.done=true;});
+}
+// full-screen loader over everything until the arena's model is loaded, built and drawn once,
+// so the procedural stand-in never shows
+async function openArena(key,label){
+  BOOT.show();BOOT.set(4,label);
+  const iv=setInterval(()=>{const P=ASSETS.prog[key];if(P){const f=P.frac();BOOT.set(6+86*f,f>=.999?'Preparing arena':label);}},80);
+  try{await loadArena(key);}catch(e){console.warn(e);}
+  clearInterval(iv);BOOT.set(94,'Preparing arena');
+  if(G.arena===key&&G.state!=='play')buildWorld(key);
+  try{renderer.compile(scene,camera);}catch(e){}
+  await new Promise(r=>{let done=false;const go=()=>{if(!done){done=true;r();}};requestAnimationFrame(()=>requestAnimationFrame(go));setTimeout(go,600);});
+  BOOT.set(100,'Ready');await new Promise(r=>setTimeout(r,200));BOOT.hide();
 }
 buildWorld(G.arena);
 player=new Fighter(true,G.skin);enemy=new Fighter(false,'ranger');fighters.push(player,enemy);
 AI.me=enemy;AI.foe=player;enemy.onHit=()=>AI.onHit();
 $('#you-name').textContent=SKINS[player.skin].name;$('#foe-name').textContent=SKINS[enemy.skin].name;
 show('menu');
-// the boot overlay stays up until the arena model is loaded, built and drawn at least once
-ASSETS.ready=loadAssets();
-ASSETS.ready.catch(e=>console.warn(e)).then(async()=>{
-  BOOT.set(94,'Preparing arena');
-  try{renderer.compile(scene,camera);}catch(e){}
-  await new Promise(r=>{let done=false;const go=()=>{if(!done){done=true;r();}};requestAnimationFrame(()=>requestAnimationFrame(go));setTimeout(go,600);});
-  BOOT.set(100,'Ready');await new Promise(r=>setTimeout(r,200));BOOT.hide();});
+// boot: open the selected arena behind the loader, then fetch the other arenas quietly
+ASSETS.ready=openArena(G.arena,'Loading 3D arena').then(()=>{for(const k in ASSETS.arenas)loadArena(k);});
 let last=performance.now(),fpsN=0,fpsT=0;
 function tick(dt){
   const live=!G.paused;

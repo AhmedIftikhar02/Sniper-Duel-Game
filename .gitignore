@@ -1,3 +1,4 @@
 art/*.blend
 art/*.blend1
 .DS_Store
+__pycache__/
