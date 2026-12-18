@@ -22,8 +22,7 @@
 html,body{height:100%;margin:0;overflow:hidden;background:var(--ink);color:var(--text);font-family:var(--f-ui);font-size:15px;
   touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;transition:opacity .5s ease}
-#stage.wait{opacity:0}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .screen{position:fixed;inset:0;display:flex;padding:var(--top) var(--gut-r) var(--bot) var(--gut-l);box-sizing:border-box;z-index:10;pointer-events:none}
@@ -71,6 +70,29 @@ h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance}
 .seg button{padding:9px 14px;font-family:var(--f-display);letter-spacing:.1em;font-size:13px;text-transform:uppercase;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--amber);color:#1a1104}
 .note{font-size:13px;color:var(--muted)}
+/* ---------- boot loader (opaque, covers everything until the 3D arena is ready) ---------- */
+#boot{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;
+  padding:var(--top) var(--gut-r) var(--bot) var(--gut-l);box-sizing:border-box;overflow:hidden;
+  background:
+    radial-gradient(120% 60% at 50% 112%,rgba(242,128,58,.42),rgba(242,128,58,0) 60%),
+    radial-gradient(60% 40% at 50% 100%,rgba(255,196,120,.25),rgba(255,196,120,0) 70%),
+    linear-gradient(180deg,#0a0e12 0%,#121820 55%,#2a1d1a 100%);
+  transition:opacity .45s ease,visibility 0s linear .45s}
+#boot.out{opacity:0;visibility:hidden}
+.boot-city{position:absolute;left:0;bottom:0;width:100%;height:24vh;min-height:90px;pointer-events:none;fill:#06080a}
+#boot::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px)}
+.boot-card{position:relative;width:min(440px,100%);display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center}
+.boot-ret{width:min(150px,32vw);height:auto;color:var(--amber);opacity:.9}
+.boot-ret .spin{transform-origin:60px 60px;animation:bootspin 2.4s linear infinite}
+@keyframes bootspin{to{transform:rotate(360deg)}}
+.boot-card h1{font-size:clamp(38px,7vw,62px);line-height:.9;letter-spacing:.03em;font-weight:700}
+.boot-card h1 span{color:var(--amber)}
+.boot-bar{width:100%;height:6px;background:rgba(255,255,255,.1);border-radius:3px;overflow:hidden}
+.boot-bar > i{display:block;height:100%;width:2%;background:linear-gradient(90deg,var(--amber),var(--amber-hi));transition:width .2s}
+.boot-row{width:100%;display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+#boot-pct{font-family:var(--f-display);font-size:22px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+@media (max-height:440px){.boot-ret{width:84px}.boot-card{gap:10px}}
 /* ---------- loading ---------- */
 #scr-loading{align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(10,13,16,.86),rgba(6,8,10,.97));z-index:30}
 .load{width:min(460px,100%);display:flex;flex-direction:column;gap:14px}
@@ -186,6 +208,21 @@ body.touch #ammo{bottom:var(--bot)}
 </style>
 </head>
 <body>
+<div id="boot" role="progressbar" aria-label="Loading Sniper Duel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <svg class="boot-city" viewBox="0 0 1200 200" preserveAspectRatio="none" aria-hidden="true"><path d="M0 200 L0 122 L20 122 L20 110 L36 110 L36 122 L49 122 L49 141 L57 141 L57 129 L73 129 L73 141 L113 141 L113 90 L172 90 L172 153 L214 153 L214 141 L230 141 L230 153 L257 153 L257 125 L314 125 L314 147 L323 147 L323 135 L339 135 L339 147 L400 147 L400 127 L487 127 L487 139 L505 139 L505 127 L521 127 L521 139 L533 139 L533 173 L622 173 L622 159 L637 159 L637 147 L653 147 L653 159 L677 159 L677 173 L741 173 L741 90 L827 90 L827 123 L861 123 L861 121 L951 121 L951 136 L983 136 L983 106 L985 106 L985 136 L1017 136 L1017 124 L1052 124 L1052 94 L1054 94 L1054 124 L1089 124 L1089 131 L1110 131 L1110 101 L1112 101 L1112 131 L1133 131 L1133 155 L1170 155 L1170 143 L1186 143 L1186 155 L1219 155 L1200 200Z"/></svg>
+  <div class="boot-card">
+    <svg class="boot-ret" viewBox="0 0 120 120" aria-hidden="true" fill="none" stroke="currentColor">
+      <circle cx="60" cy="60" r="44" stroke-width="2" opacity=".55"/>
+      <g class="spin"><circle cx="60" cy="60" r="54" stroke-width="3" stroke-dasharray="40 300" stroke-linecap="round"/></g>
+      <path d="M60 10v30M60 80v30M10 60h30M80 60h30" stroke-width="2"/>
+      <circle cx="60" cy="60" r="2.5" fill="currentColor" stroke="none"/>
+    </svg>
+    <span class="eyebrow">One rifle · Two covers · Best of three</span>
+    <h1>SNIPER <span>DUEL</span></h1>
+    <div class="boot-bar"><i id="boot-fill"></i></div>
+    <div class="boot-row"><span id="boot-step">Loading engine</span><span id="boot-pct">0%</span></div>
+  </div>
+</div>
 
 <canvas id="stage" tabindex="0" aria-label="Sniper duel 3D view"></canvas>
 <div id="rotate">Rotate to landscape for the best view</div>
@@ -352,6 +389,11 @@ const ASSETS = { enabled:true, base:'models/',
   loaded:{}, ao:{}, env:{}, ready:null };
 
 const $ = s => document.querySelector(s);
+const BOOT={p:0,
+  set(p,txt){p=Math.max(this.p,Math.min(100,p));this.p=p;const v=Math.floor(p);
+    $('#boot-fill').style.width=p+'%';$('#boot-pct').textContent=v+'%';$('#boot').setAttribute('aria-valuenow',v);if(txt)$('#boot-step').textContent=txt;},
+  hide(){$('#boot').classList.add('out');}};
+BOOT.set(8,'Loading 3D arena');
 const V3 = THREE.Vector3;
 const rand=(a,b)=>a+Math.random()*(b-a);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -1381,11 +1423,18 @@ function updateHUD(dt){
 }
 
 /* ---------------- boot + loop ---------------- */
+// image texture via FileLoader so its download reports progress like the other files
+function loadImageTex(url,onP){return new THREE.FileLoader().setResponseType('blob').loadAsync(url,onP).then(b=>new Promise((res,rej)=>{
+  const im=new Image(),u=URL.createObjectURL(b);im.onload=()=>{URL.revokeObjectURL(u);const t=new THREE.Texture(im);t.needsUpdate=true;res(t);};im.onerror=rej;im.src=u;}));}
 async function loadAssets(){
-  if(!ASSETS.enabled||!THREE.GLTFLoader)return;const L=new THREE.GLTFLoader(),TL=new THREE.TextureLoader(),warn=f=>e=>console.warn('asset failed',f,e);
-  const jobs=Object.entries(ASSETS.files).map(([k,f])=>L.loadAsync(ASSETS.base+f).then(g=>{ASSETS.loaded[k]=g;}).catch(warn(f)));
-  Object.entries(ASSETS.aoMaps).forEach(([k,f])=>jobs.push(TL.loadAsync(ASSETS.base+f).then(t=>{t.flipY=false;ASSETS.ao[k]=t;}).catch(warn(f))));
-  if(THREE.RGBELoader)Object.entries(ASSETS.envMaps).forEach(([k,f])=>jobs.push(new THREE.RGBELoader().loadAsync(ASSETS.base+f).then(t=>{
+  if(!ASSETS.enabled||!THREE.GLTFLoader)return;const L=new THREE.GLTFLoader(),warn=f=>e=>console.warn('asset failed',f,e);
+  // byte-weighted progress over every file (sizes come from Content-Length as soon as each download starts)
+  const prog={},report=()=>{let l=0,t=0;for(const k in prog){t+=prog[k].t;l+=Math.min(prog[k].l,prog[k].t);}BOOT.set(8+84*(t?l/t:0),'Loading 3D arena');};
+  const track=f=>{prog[f]={l:0,t:1e6};return e=>{if(!e)return;if(e.lengthComputable&&e.total)prog[f].t=e.total;prog[f].l=e.loaded;report();};};
+  const fin=f=>v=>{prog[f].l=prog[f].t;report();return v;};
+  const jobs=Object.entries(ASSETS.files).map(([k,f])=>L.loadAsync(ASSETS.base+f,track(f)).then(fin(f)).then(g=>{ASSETS.loaded[k]=g;}).catch(warn(f)));
+  Object.entries(ASSETS.aoMaps).forEach(([k,f])=>jobs.push(loadImageTex(ASSETS.base+f,track(f)).then(fin(f)).then(t=>{t.flipY=false;ASSETS.ao[k]=t;}).catch(warn(f))));
+  if(THREE.RGBELoader)Object.entries(ASSETS.envMaps).forEach(([k,f])=>jobs.push(new THREE.RGBELoader().loadAsync(ASSETS.base+f,track(f)).then(fin(f)).then(t=>{
     const pm=new THREE.PMREMGenerator(renderer);ASSETS.env[k]=pm.fromEquirectangular(t).texture;t.dispose();pm.dispose();}).catch(warn(f))));
   await Promise.all(jobs);
   const skins=['ghost','ranger','rifle'].some(k=>ASSETS.loaded[k]);
@@ -1396,10 +1445,13 @@ player=new Fighter(true,G.skin);enemy=new Fighter(false,'ranger');fighters.push(
 AI.me=enemy;AI.foe=player;enemy.onHit=()=>AI.onHit();
 $('#you-name').textContent=SKINS[player.skin].name;$('#foe-name').textContent=SKINS[enemy.skin].name;
 show('menu');
-// keep the 3D view hidden until the arena's Blender model is in, so the procedural stand-in never flashes
-if(ASSETS.enabled&&ASSETS.files[G.arena])canvas.classList.add('wait');
-const reveal=()=>canvas.classList.remove('wait');
-ASSETS.ready=loadAssets().finally(()=>{requestAnimationFrame(()=>requestAnimationFrame(reveal));setTimeout(reveal,400);});
+// the boot overlay stays up until the arena model is loaded, built and drawn at least once
+ASSETS.ready=loadAssets();
+ASSETS.ready.catch(e=>console.warn(e)).then(async()=>{
+  BOOT.set(94,'Preparing arena');
+  try{renderer.compile(scene,camera);}catch(e){}
+  await new Promise(r=>{let done=false;const go=()=>{if(!done){done=true;r();}};requestAnimationFrame(()=>requestAnimationFrame(go));setTimeout(go,600);});
+  BOOT.set(100,'Ready');await new Promise(r=>setTimeout(r,200));BOOT.hide();});
 let last=performance.now(),fpsN=0,fpsT=0;
 function tick(dt){
   const live=!G.paused;
