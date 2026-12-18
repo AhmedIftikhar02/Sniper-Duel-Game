@@ -1453,15 +1453,17 @@ function loadArena(key){
 }
 // full-screen loader over everything until the arena's model is loaded, built and drawn once,
 // so the procedural stand-in never shows
+let arenaReq=0;   // only the latest openArena() may drive or close the loader
 async function openArena(key,label){
-  BOOT.show();BOOT.set(4,label);
-  const iv=setInterval(()=>{const P=ASSETS.prog[key];if(P){const f=P.frac();BOOT.set(6+86*f,f>=.999?'Preparing arena':label);}},80);
+  const my=++arenaReq;BOOT.show();BOOT.set(4,label);
+  const iv=setInterval(()=>{if(my!==arenaReq)return;const P=ASSETS.prog[key];if(P){const f=P.frac();BOOT.set(6+86*f,f>=.999?'Preparing arena':label);}},80);
   try{await loadArena(key);}catch(e){console.warn(e);}
-  clearInterval(iv);BOOT.set(94,'Preparing arena');
+  clearInterval(iv);if(my!==arenaReq)return;BOOT.set(94,'Preparing arena');
   if(G.arena===key&&G.state!=='play')buildWorld(key);
   try{renderer.compile(scene,camera);}catch(e){}
   await new Promise(r=>{let done=false;const go=()=>{if(!done){done=true;r();}};requestAnimationFrame(()=>requestAnimationFrame(go));setTimeout(go,600);});
-  BOOT.set(100,'Ready');await new Promise(r=>setTimeout(r,200));BOOT.hide();
+  if(my!==arenaReq)return;
+  BOOT.set(100,'Ready');await new Promise(r=>setTimeout(r,200));if(my===arenaReq)BOOT.hide();
 }
 buildWorld(G.arena);
 player=new Fighter(true,G.skin);enemy=new Fighter(false,'ranger');fighters.push(player,enemy);
