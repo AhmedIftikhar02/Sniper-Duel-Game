@@ -371,6 +371,7 @@ body.touch #ammo{bottom:var(--bot)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/RGBELoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/DRACOLoader.js"></script>
 <script>
 'use strict';
 /* =====================================================================
@@ -385,7 +386,7 @@ body.touch #ammo{bottom:var(--bot)}
 const ASSETS = { enabled:true, base:'models/',
   files:{ rooftop:'rooftop_arena.glb' },
   aoMaps:{ rooftop:'rooftop_ao.jpg' },      // baked ambient occlusion on the arena's 2nd UV set
-  envMaps:{ rooftop:'sky_sunset_1k.hdr' },  // image-based lighting + reflections
+  envMaps:{ rooftop:'sky_sunset.hdr' },     // image-based lighting + reflections
   loaded:{}, ao:{}, env:{}, ready:null };
 
 const $ = s => document.querySelector(s);
@@ -1428,8 +1429,12 @@ function loadImageTex(url,onP){return new THREE.FileLoader().setResponseType('bl
   const im=new Image(),u=URL.createObjectURL(b);im.onload=()=>{URL.revokeObjectURL(u);const t=new THREE.Texture(im);t.needsUpdate=true;res(t);};im.onerror=rej;im.src=u;}));}
 async function loadAssets(){
   if(!ASSETS.enabled||!THREE.GLTFLoader)return;const L=new THREE.GLTFLoader(),warn=f=>e=>console.warn('asset failed',f,e);
+  // arena meshes are Draco-compressed by art/build_rooftop.py
+  if(THREE.DRACOLoader)L.setDRACOLoader(new THREE.DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/libs/draco/gltf/'));
   // byte-weighted progress over every file (sizes come from Content-Length as soon as each download starts)
-  const prog={},report=()=>{let l=0,t=0;for(const k in prog){t+=prog[k].t;l+=Math.min(prog[k].l,prog[k].t);}BOOT.set(8+84*(t?l/t:0),'Loading 3D arena');};
+  // once every byte is in, the browser still decodes meshes and textures: say so, so 92% never looks stuck
+  const prog={},report=()=>{let l=0,t=0;for(const k in prog){t+=prog[k].t;l+=Math.min(prog[k].l,prog[k].t);}
+    BOOT.set(8+84*(t?l/t:0),t&&l>=t*.999?'Preparing arena':'Loading 3D arena');};
   const track=f=>{prog[f]={l:0,t:1e6};return e=>{if(!e)return;if(e.lengthComputable&&e.total)prog[f].t=e.total;prog[f].l=e.loaded;report();};};
   const fin=f=>v=>{prog[f].l=prog[f].t;report();return v;};
   const jobs=Object.entries(ASSETS.files).map(([k,f])=>L.loadAsync(ASSETS.base+f,track(f)).then(fin(f)).then(g=>{ASSETS.loaded[k]=g;}).catch(warn(f)));

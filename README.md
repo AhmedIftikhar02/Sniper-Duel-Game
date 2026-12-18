@@ -28,9 +28,9 @@ On phones and tablets: drag to aim, and use the on-screen SHOOT, HIDE, PEEK, SCO
 A single `index.html`: Three.js r147 from jsDelivr, procedural models, textures and sound. No build step and no install.
 
 Arena models are built in Blender and loaded as GLB from `models/` (the game falls back to its procedural models if they are missing):
-- `models/rooftop_arena.glb`: Rooftop Duel props, parapets, watch-posts and the surrounding city, with photo textures
+- `models/rooftop_arena.glb`: Rooftop Duel props, parapets, watch-posts and the surrounding city, with photo textures (meshes are Draco-compressed and decoded in the browser with `THREE.DRACOLoader`)
 - `models/rooftop_ao.jpg`: baked ambient occlusion for the rooftop (second UV set)
-- `models/sky_sunset_1k.hdr`: image-based lighting and reflections
+- `models/sky_sunset.hdr`: image-based lighting and reflections
 
 The game keeps its own invisible colliders, so shots and cover behave the same as before.
 

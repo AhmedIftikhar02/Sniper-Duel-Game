@@ -1,5 +1,5 @@
 """
-Builds models/rooftop_arena.glb (+ rooftop_ao.jpg, sky_sunset_1k.hdr) for Sniper Duel.
+Builds models/rooftop_arena.glb (+ rooftop_ao.jpg, sky_sunset.hdr) for Sniper Duel.
 
 Run headless:
   /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python art/build_rooftop.py
@@ -538,8 +538,14 @@ def bake_ao(objs):
     for ob in objs:
         ob.data.uv_layers.active = ob.data.uv_layers['UVMap']
         ob.data.uv_layers['UVMap'].active_render = True
+    if not FAST: im.scale(1024, 1024)   # bake big, ship small: averaging also removes the sampling noise
     im.filepath_raw = os.path.join(OUT, 'rooftop_ao.jpg'); im.file_format = 'JPEG'
     im.save()
+    try:   # re-encode smaller (macOS sips); AO is soft, so quality 80 is plenty
+        import subprocess
+        subprocess.run(['sips', '-s', 'formatOptions', '80', im.filepath_raw], check=True, capture_output=True)
+    except Exception as e:
+        print('sips re-encode skipped', e)
 
 def export():
     for name, im in IMG.items():
@@ -547,14 +553,18 @@ def export():
     bpy.ops.object.select_all(action='DESELECT')
     bpy.ops.export_scene.gltf(
         filepath=os.path.join(OUT, 'rooftop_arena.glb'), export_format='GLB',
-        export_image_format='JPEG', export_jpeg_quality=85, export_texcoords=True,
+        export_image_format='JPEG', export_jpeg_quality=76, export_texcoords=True,
+        # Draco cuts the geometry ~10x; the game loads THREE.DRACOLoader for it
+        export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7,
+        export_draco_position_quantization=16, export_draco_normal_quantization=10,
+        export_draco_texcoord_quantization=12, export_draco_color_quantization=8,
         export_normals=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False,
         export_lights=False, export_cameras=False, export_apply=True, export_yup=True)
 
 def sky():
     hdr = bpy.data.images.load(os.path.join(TEXD, 'sky_sunset.hdr'))
-    hdr.scale(1024, 512)
-    hdr.filepath_raw = os.path.join(OUT, 'sky_sunset_1k.hdr'); hdr.file_format = 'HDR'
+    hdr.scale(512, 256)     # only feeds the blurred image-based lighting, so small is enough
+    hdr.filepath_raw = os.path.join(OUT, 'sky_sunset.hdr'); hdr.file_format = 'HDR'
     hdr.save()
 
 build_rooftop()
