@@ -386,7 +386,7 @@ body.touch #ammo{bottom:var(--bot)}
 // Models come from jsDelivr (fast global CDN mirror of this GitHub repo), pinned to the commit
 // that last changed models/ so caches never serve stale files. art/pin_models.sh updates MODELS_REV.
 // Local dev (localhost) and any CDN failure fall back to the copy next to index.html.
-const MODELS_REV='0704e125f9c70362759e9b632c3d07338d468f47';
+const MODELS_REV='6c14438d5023c5370b45deda73e9566312774f37';
 const MODELS_CDN='https://cdn.jsdelivr.net/gh/AhmedIftikhar02/Sniper-Duel-Game@'+MODELS_REV+'/models/';
 const LOCAL_DEV=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)||location.protocol==='file:';
 const ASSETS = { enabled:true, bases:LOCAL_DEV?['models/']:[MODELS_CDN,'models/'],
