@@ -129,7 +129,7 @@ for s, k in (('L', 'L'), ('R', 'R')):
     sh, el, wr = three(G['sh' + s]), JT['el' + s], JT['wr' + s]
     B['seg_up' + k] = [sh, rot_to(el - sh), (el - sh).length / .3]
     B['seg_fore' + k] = [el, rot_to(wr - el), (wr - el).length / .215]
-    seg['seg_up' + k] = (sh, el, .05, .025); seg['seg_fore' + k] = (el, wr, .04, .025)
+    seg['seg_up' + k] = (sh, el, .045, .05); seg['seg_fore' + k] = (el, wr, .04, .03)
     hp, kn, an = three(G['hip' + s]), JT['kn' + s], JT['an' + s]
     B['seg_thigh' + k] = [hp, rot_to(kn - hp), 1.]; B['seg_shin' + k] = [kn, rot_to(an - kn), 1.]
     seg['seg_thigh' + k] = (hp, kn, .075, .01); seg['seg_shin' + k] = (kn, an + Vector((0, -.06, .06)), .06, .01)

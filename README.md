@@ -8,6 +8,7 @@ A sniper-only, real-time cover duel in 3D that runs in the browser. Hide, peek, 
 - **No turns:** you and the rival can hide, peek and shoot at any moment. Each shot needs about a second to cycle the bolt, so every time you rise you are exposed.
 - **Red laser:** shows where the rival is aiming. Get down, or beat them to the shot. A laser resting on your cover means they are holding that angle: peek the other side.
 - **Stay up too long and the rival counter-attacks.** Peek, shoot, get back down.
+- **Blood:** hits throw a fine mist and wet droplets that fall and splat on the floor, a sniper hit sprays the wall or cover behind the target, and a pool spreads under a fallen operator.
 - **Kill cam:** the shot that ends a round replays in slow motion, riding the bullet from the shooter's muzzle to the hit, then circling the fallen operator.
 - Wooden crates, plywood and sandbags break after 2–3 hits; concrete and steel never break. Break the middle of the rival's cover to expose their head while they hide.
 - Two arenas: **Rooftop Duel** (sunset) and **Construction Site** (midday, with mid-field plywood screens).
