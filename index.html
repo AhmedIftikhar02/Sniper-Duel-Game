@@ -259,7 +259,7 @@ body.touch #ammo{bottom:var(--bot)}
   <header><span class="eyebrow">Step 2 · Arena</span><h2>Pick the ground</h2><p>Compact two-position arenas. Wooden and plywood cover breaks; concrete and steel do not.</p></header>
   <footer>
     <div class="cards" id="arena-cards"></div>
-    <div class="row"><span class="note">Rival skill</span><div class="seg" id="diff-seg"></div></div>
+    <div class="row"><span class="note">Difficulty</span><div class="seg" id="diff-seg"></div></div>
     <div class="row"><button class="btn" data-go="chars">Back</button><button class="btn primary" id="a-deploy">Deploy</button></div>
   </footer>
 </section>
@@ -426,9 +426,9 @@ const SKINS={
 // while your scope is on it · hold: chance it keeps its laser on your cover, waiting for you to pop up · press: chance it still
 // fires into your cover when you stay down (breaks wood) · burst: follow-up shot chance
 const DIFF={
-  recruit:{label:'Recruit',aim:[.95,1.35],spread:.3,head:.15,track:5,idle:[1.1,2.2],react:[1.1,.45],dodge:.35,hold:.35,press:.25,burst:.15},
-  veteran:{label:'Veteran',aim:[.62,.9],spread:.14,head:.32,track:8,idle:[.65,1.4],react:[.6,.7],dodge:.7,hold:.55,press:.45,burst:.3},
-  elite:{label:'Elite',aim:[.48,.72],spread:.13,head:.45,track:11,idle:[.45,1.2],react:[.42,.85],dodge:1.1,hold:.75,press:.6,burst:.45}
+  recruit:{label:'Easy',aim:[.95,1.35],spread:.3,head:.15,track:5,idle:[1.1,2.2],react:[1.1,.45],dodge:.35,hold:.35,press:.25,burst:.15},
+  veteran:{label:'Medium',aim:[.62,.9],spread:.14,head:.32,track:8,idle:[.65,1.4],react:[.6,.7],dodge:.7,hold:.55,press:.45,burst:.3},
+  elite:{label:'Hard',aim:[.48,.72],spread:.13,head:.45,track:11,idle:[.45,1.2],react:[.42,.85],dodge:1.1,hold:.75,press:.6,burst:.45}
 };
 const DMG={head:75,torso:40,limb:25,cover:35};
 const MAG=5, RESERVE=25, RELOAD_T=2.1, BOLT_T=1.25;
@@ -1386,7 +1386,7 @@ function setPause(on){
   G.paused=on;$('#scr-pause').hidden=!on;
   if(on&&document.pointerLockElement){lockLostPause=false;document.exitPointerLock();setTimeout(()=>lockLostPause=true,50);}
 }
-function renderLoadout(){const l=$('#loadout');l.innerHTML='';[['Operator',SKINS[G.skin].name],['Arena',ARENAS[G.arena].name],['Rival',DIFF[G.diff].label]].forEach(([k,v])=>{const c=document.createElement('span');c.className='chip';c.append(k+' ');const b=document.createElement('b');b.textContent=v;c.append(b);l.append(c);});}
+function renderLoadout(){const l=$('#loadout');l.innerHTML='';[['Operator',SKINS[G.skin].name],['Arena',ARENAS[G.arena].name],['Difficulty',DIFF[G.diff].label]].forEach(([k,v])=>{const c=document.createElement('span');c.className='chip';c.append(k+' ');const b=document.createElement('b');b.textContent=v;c.append(b);l.append(c);});}
 function renderChars(){
   const box=$('#char-cards');box.innerHTML='';
   Object.entries(SKINS).forEach(([k,s])=>{const b=document.createElement('button');b.className='card';b.setAttribute('aria-pressed',k===G.skin);

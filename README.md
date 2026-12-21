@@ -11,7 +11,7 @@ A sniper-only, real-time cover duel in 3D that runs in the browser. Hide, peek, 
 - Wooden crates, plywood and sandbags break after 2–3 hits; concrete and steel never break. Break the middle of the rival's cover to expose their head while they hide.
 - Two arenas: **Rooftop Duel** (sunset) and **Construction Site** (midday, with mid-field plywood screens).
 - Rival AI that varies its tactics (quick shot, patient wait, fake peek, cover breaking, holding an angle on your cover), counter-attacks when you stay exposed, ducks when your scope finds it first, and adapts to how you play.
-- Three levels, all meant to be a fight: **Recruit** (slower aim, wider misses), **Veteran** (fast, accurate, punishes campers), **Elite** (half-second shots, frequent headshots, dodges your scope).
+- Three levels, all meant to be a fight: **Easy** (slower aim, wider misses), **Medium** (fast, accurate, punishes campers), **Hard** (half-second shots, frequent headshots, dodges your scope).
 
 ## Controls
 | Desktop | Action |
