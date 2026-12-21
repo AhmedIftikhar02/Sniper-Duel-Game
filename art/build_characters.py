@@ -28,6 +28,7 @@ os.makedirs(WORK, exist_ok=True); os.makedirs(OUT, exist_ok=True)
 FAST = os.environ.get('FAST') == '1'
 KEY = os.environ.get('CHAR', 'ghost')
 PREVIEW = os.environ.get('PREVIEW')
+KIT = os.environ.get('KIT') == '1'   # only the rifle and gloved hands, for art/rig_meshy.py
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -496,6 +497,9 @@ def build_arm(sd, k):
     put(f, M['shirt'], sphere(.051, 20, 12))
     put(f, M['shirt'], loft([(-.235, 0, 0, .041, .038), (-.21, 0, 0, .04, .037), (-.15, 0, .002, .044, .041), (-.07, 0, .004, .05, .047), (-.01, 0, 0, .052, .05)],
                             24, disp=wr(.06, 12, 34, 21 + sd)))
+    build_hand(sd, f)
+
+def build_hand(sd, f):
     put(f, M['gloves'], loft([(-.27, 0, 0, .036, .031), (-.255, 0, 0, .04, .035), (-.225, 0, 0, .043, .039), (-.212, 0, 0, .04, .036)], 22))
     put(f, M['gloves'], rbox(.078, .085, .034, .013, 4), MX((0, -.295, 0)))
     put(f, M['knuckle'], rbox(.07, .024, .01, .004), MX((0, -.316, -.019)))
@@ -579,8 +583,11 @@ def build_gun():
         put(g, M['metal'], cyl(.006, .2, 10), MX((sd * .016, -.07, .6), (X - .08, 0, 0)))
         put(g, M['rubber'], sphere(.009, 10, 8), MX((sd * .016, -.078, .7)))
 
-build_hips(); build_spine(); build_neck(); build_head()
-build_arm(1, 'L'); build_arm(-1, 'R'); build_leg(1, 'L'); build_leg(-1, 'R'); build_gun()
+if KIT:
+    build_hand(1, sg('seg_handL')); build_hand(-1, sg('seg_handR')); build_gun()
+else:
+    build_hips(); build_spine(); build_neck(); build_head()
+    build_arm(1, 'L'); build_arm(-1, 'R'); build_leg(1, 'L'); build_leg(-1, 'R'); build_gun()
 
 # ------------------------------------------------------------------ objects, rest pose (for AO), UVs
 OBJ = {}
@@ -598,6 +605,8 @@ def place(name, pos, rz=0., sc=1.):
 REST = {'seg_hips': (0, .95, 0), 'seg_spine': (0, 1.01, 0), 'seg_neck': (0, 1.51, 0), 'seg_head': (0, 1.675, 0),
         'seg_thighL': (.1, .89, 0), 'seg_thighR': (-.1, .89, 0), 'seg_shinL': (.1, .46, 0), 'seg_shinR': (-.1, .46, 0)}
 def rest_pose(gun_pos=(.85, 1.0, .2)):
+    if KIT:
+        place('seg_handL', Vector((.5, 1, 0))); place('seg_handR', Vector((-.5, 1, 0))); place('seg_gun', Vector((0, 1, .3)), 0, .8); return
     for n, p in REST.items(): place(n, Vector(p))
     for k, sd in (('L', 1), ('R', -1)):
         a = sd * .32; sh = Vector((sd * .21, 1.46, 0))
@@ -618,7 +627,7 @@ for ob in objs:
 sel(objs); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale()
 bpy.ops.object.mode_set(mode='OBJECT')
-for name, f in (('seg_head', 1.9), ('seg_gun', 1.15)):   # more texels for the face and the rifle
+for name, f in (() if KIT else (('seg_head', 1.9), ('seg_gun', 1.15))):   # more texels for the face and the rifle
     uv = OBJ[name].data.uv_layers['UVMap'].data; a = np.empty(len(uv) * 2, 'f'); uv.foreach_get('uv', a); uv.foreach_set('uv', a * f)
 sel(objs); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=.002, rotate=True)
@@ -636,7 +645,7 @@ except Exception as e:
 w = bpy.data.worlds.new('W'); scene.world = w; w.use_nodes = True
 w.node_tree.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1)
 w.light_settings.distance = .09
-SZ = 512 if FAST else 2048
+SZ = 512 if FAST else (1024 if KIT else 2048)
 scene.render.bake.margin = 4 if FAST else 10
 scene.render.bake.use_clear = True
 
@@ -672,7 +681,7 @@ orm = np.ones_like(col); orm[:, 1] = px(i_rough)[:, 0]; orm[:, 2] = px(i_met)[:,
 def save_jpg(arr, size, name, noncolor, q, out=None):
     im = newimg('f_' + name, size, noncolor); im.pixels.foreach_set(arr.ravel())
     if out and out != size: im.scale(out, out)
-    png = os.path.join(WORK, f'{KEY}_{name}.png'); im.filepath_raw = png; im.file_format = 'PNG'; im.save()
+    png = os.path.join(WORK, f"{'kit_' if KIT else ''}{KEY}_{name}.png"); im.filepath_raw = png; im.file_format = 'PNG'; im.save()
     jpg = png[:-4] + '.jpg'
     subprocess.run(['sips', '-s', 'format', 'jpeg', '-s', 'formatOptions', str(q), png, '--out', jpg], check=True, capture_output=True)
     im2 = bpy.data.images.load(jpg)
@@ -696,7 +705,7 @@ for ob in objs:
     while ob.data.color_attributes: ob.data.color_attributes.remove(ob.data.color_attributes[0])
 
 # ------------------------------------------------------------------ preview renders
-if PREVIEW:
+if PREVIEW and not KIT:
     w.light_settings.distance = 10
     nt = w.node_tree; env = nt.nodes.new('ShaderNodeTexEnvironment')
     env.image = bpy.data.images.load(os.path.join(TEXD, 'sky_midday.hdr'))
@@ -724,9 +733,9 @@ if PREVIEW:
 for ob in objs: ob.matrix_world = Matrix.Identity(4)
 sel(objs)
 bpy.ops.export_scene.gltf(
-    filepath=os.path.join(OUT, KEY + '.glb'), export_format='GLB', use_selection=True,
+    filepath=os.path.join(WORK, 'kit_' + KEY + '.glb') if KIT else os.path.join(OUT, KEY + '.glb'), export_format='GLB', use_selection=True,
     export_image_format='AUTO', export_texcoords=True, export_normals=True, export_tangents=False,
     export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7,
     export_draco_position_quantization=14, export_draco_normal_quantization=10, export_draco_texcoord_quantization=12,
     export_vertex_color='NONE', export_lights=False, export_cameras=False, export_apply=True, export_yup=True, export_animations=False)
-print('RESULT glb', os.path.getsize(os.path.join(OUT, KEY + '.glb')))
+print('RESULT done')

@@ -1044,17 +1044,27 @@ class Fighter{
     this.meshes.forEach(m=>m.userData.fighter=this);
     scene.add(this.root);this.attachGLB();
   }
-  // Blender model: each seg_* mesh has its origin on a joint of this procedural rig, so it rides the
-  // same poses and arm IK. The procedural meshes stay as invisible hit zones (raycasts ignore .visible).
+  // Operator model (art/rig_meshy.py): a skinned mesh weighted to this procedural rig's bone groups,
+  // plus the rifle (seg_gun) on the gun group. Poses, arm IK and hit zones stay procedural; the
+  // procedural meshes become invisible hit zones (raycasts ignore .visible).
   attachGLB(){
     this.mixer=null;const a=ASSETS.loaded[this.skin];if(!a||this.glbOn)return;
     const bones={seg_hips:this.hips,seg_spine:this.spine,seg_neck:this.neck,seg_head:this.head,seg_gun:this.gun,
       seg_upL:this.arms.L.sh,seg_foreL:this.arms.L.fa,seg_upR:this.arms.R.sh,seg_foreR:this.arms.R.fa,
       seg_thighL:this.legs.L.th,seg_shinL:this.legs.L.sn,seg_thighR:this.legs.R.th,seg_shinR:this.legs.R.sn};
-    const segs=[];a.scene.traverse(o=>{if(o.isMesh&&bones[o.name])segs.push(o);});if(!segs.length)return;
+    const skins=[],segs=[];let ud=null;
+    a.scene.traverse(o=>{if(o.userData&&o.userData.bind)ud=o.userData;if(o.isSkinnedMesh)skins.push(o);else if(o.isMesh&&bones[o.name])segs.push(o);});
+    if(!skins.length&&!segs.length)return;
     this.root.traverse(o=>{if(o.isMesh)o.visible=false;});
-    const mat=segs[0].material.clone();mat.emissive=new THREE.Color(0);mat.envMapIntensity=1;this.mats.glb=mat;
-    for(const o of segs){const m=new THREE.Mesh(o.geometry,mat);m.name=o.name;m.userData.shared=true;m.castShadow=true;m.receiveShadow=true;bones[o.name].add(m);}
+    const own=m=>{const c=m.clone();c.emissive=new THREE.Color(0);this.mats['glb'+Object.keys(this.mats).length]=c;return c;};
+    const add=(m,parent)=>{m.userData.shared=true;m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;parent.add(m);};
+    if(skins.length&&ud){
+      const bind=JSON.parse(ud.bind),legs=JSON.parse(ud.legs||'{}');
+      for(const k in legs)this.legs[k].sn.position.y=-legs[k];   // knee where this model's knee is
+      const sk=skins[0].skeleton,skel=new THREE.Skeleton(sk.bones.map(b=>bones[b.name]),sk.bones.map(b=>new THREE.Matrix4().fromArray(bind[b.name])));
+      for(const o of skins){const m=new THREE.SkinnedMesh(o.geometry,own(o.material));m.name=o.name;add(m,this.root);m.bind(skel,new THREE.Matrix4());}
+    }
+    for(const o of segs)add(new THREE.Mesh(o.geometry,own(o.material)),bones[o.name]);
     this.glbOn=true;
   }
   playClip(name){if(!this.mixer)return;const c=this.clips[name];if(!c||this.curClip===c)return;c.reset().fadeIn(.2).play();if(this.curClip)this.curClip.fadeOut(.2);this.curClip=c;}

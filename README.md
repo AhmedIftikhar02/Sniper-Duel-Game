@@ -52,12 +52,18 @@ git commit -am "Pin models to the new commit" && git push
 ```
 
 ### Operators (characters)
-`models/ghost.glb` and `models/ranger.glb` are built by `art/build_characters.py` and load from the same CDN, alongside the first arena (about 2 MB each).
-- Each operator is a set of rigid body segments (`seg_hips`, `seg_spine`, `seg_head`, `seg_upL`, `seg_foreL`, ... `seg_gun`). Every segment's origin sits on a joint of the game's procedural rig, so the game parents it to that bone and keeps the poses, arm IK and hit zones.
-- Detail (fabric weave and wrinkles, leather, skin, hair, wood grain) is modelled with procedural materials and baked in Cycles into one atlas per operator: colour with ambient occlusion, normal map, roughness/metal.
+`models/ghost.glb` and `models/ranger.glb` (about 1 MB each) load from the same CDN, alongside the first arena.
+
+- **Body:** made with [Meshy](https://www.meshy.ai) image-to-3D (Meshy 6 Lite, free plan, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) from the concept art of the two operators. The source GLBs are not in the repo.
+- `art/rig_meshy.py` cuts the rifle and hands out of the Meshy mesh, places it on the game's skeleton, weights it to the game's bone groups (`seg_hips`, `seg_spine`, `seg_neck`, `seg_head`, `seg_upL/R`, `seg_foreL/R`, `seg_thighL/R`, `seg_shinL/R`), reduces it to about 40k triangles and exports a skinned, Draco-compressed GLB. Each bone's bind matrix is stored in the mesh's glTF extras (`bind`), so the game drives the skin with its own procedural poses, arm IK and hit zones.
+- **Rifle and gloved hands:** come from `art/build_characters.py` with `KIT=1` (Blender-modelled, procedural materials baked into a 1024 atlas).
 
 ```bash
-CHAR=ghost  /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python art/build_characters.py
-CHAR=ranger /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python art/build_characters.py
+B=/Applications/Blender.app/Contents/MacOS/Blender
+KIT=1 CHAR=ghost  WORK=/tmp/kit $B --background --factory-startup --python art/build_characters.py
+KIT=1 CHAR=ranger WORK=/tmp/kit $B --background --factory-startup --python art/build_characters.py
+$B --background --factory-startup --python art/rig_meshy.py -- Tactical_Sniper.glb /tmp/kit/kit_ghost.glb models/ghost.glb
+RIFLE_ADJ=.04,.012 $B --background --factory-startup --python art/rig_meshy.py -- Desert_Sniper.glb /tmp/kit/kit_ranger.glb models/ranger.glb
 ```
-Each takes about a minute and a half. `FAST=1` bakes small; `PREVIEW=/tmp/ghost` also renders `/tmp/ghost_full.png` and `/tmp/ghost_face.png`. Then commit `models/`, push, and run `art/pin_models.sh` as above.
+The rifle-cut capsules and joint guesses in `rig_meshy.py` are measured for these two Meshy files; a new model needs new measurements. Without `KIT=1`, `build_characters.py` still builds the older, fully procedural operators.
+Then commit `models/`, push, and run `art/pin_models.sh` as above.
