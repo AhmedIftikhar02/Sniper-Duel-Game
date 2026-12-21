@@ -1,15 +1,17 @@
 # Sniper Duel
 
-A sniper-only, turn-based cover duel in 3D that runs in the browser. Hide, peek, scope and take one shot per turn across two compact arenas, best of three rounds.
+A sniper-only, real-time cover duel in 3D that runs in the browser. Hide, peek, scope and shoot whenever you dare across two compact arenas, best of three rounds.
 
 **Play:** open `index.html` in a browser, or use the GitHub Pages link once Pages is enabled for this repo.
 
 ## Gameplay
-- **Your turn:** the rival is cycling the bolt and may stay exposed. Rise or peek, aim, fire. You drop back into cover automatically.
-- **Enemy turn:** a red laser shows where the rival aims. Stay down, or risk shooting first.
+- **No turns:** you and the rival can hide, peek and shoot at any moment. Each shot needs about a second to cycle the bolt, so every time you rise you are exposed.
+- **Red laser:** shows where the rival is aiming. Get down, or beat them to the shot. A laser resting on your cover means they are holding that angle: peek the other side.
+- **Stay up too long and the rival counter-attacks.** Peek, shoot, get back down.
 - Wooden crates, plywood and sandbags break after 2–3 hits; concrete and steel never break. Break the middle of the rival's cover to expose their head while they hide.
 - Two arenas: **Rooftop Duel** (sunset) and **Construction Site** (midday, with mid-field plywood screens).
-- Rival AI with three skill levels that varies its tactics (quick shot, patient wait, fake peek, cover breaking) and adapts to how you play.
+- Rival AI that varies its tactics (quick shot, patient wait, fake peek, cover breaking, holding an angle on your cover), counter-attacks when you stay exposed, ducks when your scope finds it first, and adapts to how you play.
+- Three levels, all meant to be a fight: **Recruit** (slower aim, wider misses), **Veteran** (fast, accurate, punishes campers), **Elite** (half-second shots, frequent headshots, dodges your scope).
 
 ## Controls
 | Desktop | Action |

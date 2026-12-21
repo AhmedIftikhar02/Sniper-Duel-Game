@@ -233,7 +233,7 @@ body.touch #ammo{bottom:var(--bot)}
     <div class="logo">
       <span class="eyebrow">One rifle · Two covers · Best of three</span>
       <h1>SNIPER<br><span>DUEL</span></h1>
-      <p>Hide, wait for the gap, rise and take the shot. Then get back down before they answer.</p>
+      <p>No turns, no waiting. Hide, peek and shoot whenever you dare, and get back down before they answer.</p>
     </div>
     <div class="menu-btns">
       <button class="btn primary" id="m-play">Deploy <span class="k">Enter</span></button>
@@ -310,9 +310,9 @@ body.touch #ammo{bottom:var(--bot)}
     <div class="row" style="justify-content:space-between"><div class="pips" id="foe-pips"><i></i><i></i></div><div class="mini-ammo" id="foe-ammo"></div></div>
   </div>
   <div id="turn">
-    <div id="turn-pill" class="you">Your turn</div>
+    <div id="turn-pill" class="you">Engage</div>
     <div id="turn-time"><i id="turn-fill"></i></div>
-    <div id="turn-sub">Rise and shoot</div>
+    <div id="turn-sub">Rise or peek to take a shot</div>
     <div id="round-lbl">Round 1 · best of 3</div>
   </div>
   <div id="banner"></div>
@@ -351,7 +351,7 @@ body.touch #ammo{bottom:var(--bot)}
 <section id="scr-help" class="screen modal" hidden>
   <div class="box panel">
     <span class="eyebrow">Field manual</span><h2>How a duel works</h2>
-    <p class="note" style="font-size:15px;margin:0">Turns alternate. On <b style="color:var(--amber)">your turn</b> the rival is cycling the bolt and may stay exposed for a moment: rise or peek, aim and fire. On the <b style="color:#ff8a8c">enemy turn</b> a red laser shows where they aim: get behind cover. Shoot their wooden cover to expose a hiding rival. First to win two rounds takes the match.</p>
+    <p class="note" style="font-size:15px;margin:0">No turns: you and the rival can hide, peek and shoot at any moment. Each shot needs a second to cycle the bolt, so every time you rise you are exposed. When the rival aims, a <b style="color:#ff8a8c">red laser</b> shows where: get down, or beat them to the shot. Shoot their wooden cover to expose a hiding rival. First to win two rounds takes the match.</p>
     <div class="keys" id="keys-help"></div>
     <div class="row"><button class="btn primary" data-go="menu">Got it</button></div>
   </div>
@@ -378,7 +378,7 @@ body.touch #ammo{bottom:var(--bot)}
    SNIPER DUEL — single-file build
    Modules (top to bottom): config · utils · renderer · textures · audio ·
    character + rifle models · pose/IK · arenas · cover/destructibles ·
-   effects · combat · fighter · enemy AI · turn manager · camera · input ·
+   effects · combat · fighter · enemy AI · match manager · camera · input ·
    UI screens · main loop.
    GLB hook: arena / character models live under models/ (built by art/*.py in Blender).
    Keys: ghost, ranger (characters, rifle included) and rooftop, construction (arenas).
@@ -420,13 +420,18 @@ const SKINS={
   ghost:{name:'Ghost',desc:'Black tactical kit, plate carrier, shades. Synthetic black rifle furniture.',shirt:0x202326,vest:0x141619,pants:0x1b1d20,boots:0x0e0e0f,gloves:0x151515,skin:0xc28d6c,hair:0x16110d,beard:0x241913,glasses:true,scarf:null,hood:true,beardStyle:'stubble',hairLen:.41,web:0x0f1012,pad:0x26292c,pouch:0x1a1c1f,rifle:'black',sw:['#202326','#141619','#0e0e0f']},
   ranger:{name:'Ranger',desc:'Olive and khaki field kit, shemagh scarf, walnut-stock rifle.',shirt:0x5e5c3c,vest:0x4b4b2d,pants:0x705f44,boots:0x3d2b1c,gloves:0x342c22,skin:0xad7754,hair:0x221811,beard:0x2a1f15,glasses:false,scarf:0xb9ae95,hood:false,beardStyle:'full',hairLen:.43,web:0x3e3d26,pad:0x3d3b29,pouch:0x58573a,rifle:'wood',sw:['#5e5c3c','#705f44','#b9ae95']}
 };
+// aim: seconds from the rival's rise to its shot (red laser on screen meanwhile) · spread: miss radius (m)
+// head: chance it goes for the head · track: how fast the laser follows you · idle: seconds in cover between attacks
+// react: [seconds you may stay up before it counter-attacks, chance it does] · dodge: per-second chance it ducks
+// while your scope is on it · hold: chance it keeps its laser on your cover, waiting for you to pop up · press: chance it still
+// fires into your cover when you stay down (breaks wood) · burst: follow-up shot chance
 const DIFF={
-  recruit:{label:'Recruit',aim:[1.7,2.4],spread:.62,linger:[1.5,2.6],head:.05,track:3,scout:.55},
-  veteran:{label:'Veteran',aim:[1.15,1.75],spread:.36,linger:[.8,1.6],head:.15,track:5,scout:.45},
-  elite:{label:'Elite',aim:[.75,1.2],spread:.2,linger:[.35,.9],head:.3,track:8,scout:.35}
+  recruit:{label:'Recruit',aim:[.95,1.35],spread:.3,head:.15,track:5,idle:[1.1,2.2],react:[1.1,.45],dodge:.35,hold:.35,press:.25,burst:.15},
+  veteran:{label:'Veteran',aim:[.62,.9],spread:.14,head:.32,track:8,idle:[.65,1.4],react:[.6,.7],dodge:.7,hold:.55,press:.45,burst:.3},
+  elite:{label:'Elite',aim:[.48,.72],spread:.13,head:.45,track:11,idle:[.45,1.2],react:[.42,.85],dodge:1.1,hold:.75,press:.6,burst:.45}
 };
 const DMG={head:75,torso:40,limb:25,cover:35};
-const MAG=5, RESERVE=15, RELOAD_T=2.1, BOLT_T=1.25, PLAYER_TURN=7, ENEMY_TURN=10;
+const MAG=5, RESERVE=25, RELOAD_T=2.1, BOLT_T=1.25;
 const G={state:'menu',skin:'ghost',arena:'rooftop',diff:'veteran',paused:false,stats:null,sound:true};
 
 /* ---------------- renderer ---------------- */
@@ -1126,8 +1131,8 @@ class Fighter{
 }
 
 /* ---------------- enemy AI ---------------- */
-const AI={me:null,foe:null,q:[],cur:null,aiming:false,aimPt:new V3(),lastStances:[],lastTactics:[],hab:{hid:0,exp:0},enemyTurnActive:false,
-  reset(){this.q=[];this.cur=null;this.aiming=false;laser.visible=laserDot.visible=false;this.enemyTurnActive=false;},
+const AI={me:null,foe:null,q:[],cur:null,aiming:false,aimPt:new V3(),lastStances:[],lastTactics:[],hab:{hid:0,exp:0},foeUp:0,
+  reset(){this.q=[];this.cur=null;this.aiming=false;laser.visible=laserDot.visible=false;this.foeUp=0;},
   d(){return DIFF[G.diff];},
   chooseStance(){const opts=['stand','peekL','peekR'];let w=[.4,.3,.3];const last=this.lastStances.slice(-2);
     opts.forEach((o,i)=>{if(last.length===2&&last[0]===o&&last[1]===o)w[i]=0;else if(last[1]===o)w[i]*=.55;});
@@ -1136,50 +1141,62 @@ const AI={me:null,foe:null,q:[],cur:null,aiming:false,aimPt:new V3(),lastStances
     const w={quick:1+expRate*1.5,patient:.8+hideRate*.8,fake:.6+expRate*.6,breaker:.4+hideRate*1.4};
     const lt=this.lastTactics.slice(-2);if(lt.length===2&&lt[0]===lt[1])w[lt[0]]=0;
     const ks=Object.keys(w);let r=Math.random()*ks.reduce((a,k)=>a+w[k],0);for(const k of ks){if((r-=w[k])<=0){this.lastTactics.push(k);return k;}}this.lastTactics.push('quick');return 'quick';},
-  enemyTurn(onDone){
-    this.reset();this.enemyTurnActive=true;const d=this.d(),aim=()=>rand(d.aim[0],d.aim[1]);
-    const st=this.chooseStance(),tac=this.chooseTactic(),other=pick(['stand','peekL','peekR'].filter(s=>s!==st));this.tactic=tac;
+  // one attack: rise or peek, aim with the laser on, fire (maybe twice), back into cover
+  attack(quick){
+    const d=this.d(),aim=()=>rand(d.aim[0],d.aim[1]),st=this.chooseStance(),tac=quick?'quick':this.chooseTactic(),other=pick(['stand','peekL','peekR'].filter(s=>s!==st));
     const Q=[];
-    if(this.me.mag<=0)Q.push({t:'reload'});
-    if(tac==='quick')Q.push({t:'wait',d:rand(.25,.6)},{t:'expose',s:st},{t:'aim',d:aim()*.85},{t:'fire'});
-    else if(tac==='patient')Q.push({t:'wait',d:rand(1.4,2.8)},{t:'expose',s:st},{t:'aim',d:aim()},{t:'fire'});
-    else if(tac==='fake')Q.push({t:'wait',d:rand(.3,.8)},{t:'expose',s:st},{t:'wait',d:rand(.35,.6)},{t:'hide'},{t:'wait',d:rand(.5,1)},{t:'expose',s:other},{t:'aim',d:aim()*.9},{t:'fire'});
-    else Q.push({t:'wait',d:rand(.4,1)},{t:'expose',s:st},{t:'aim',d:aim()*.8},{t:'fire'},{t:'wait',d:BOLT_T+.05},{t:'aim',d:aim()*.55},{t:'fire'});
-    Q.push({t:'wait',d:.3},{t:'hide'},{t:'wait',d:.6},{t:'done'});
-    this.q=Q;this.onDone=onDone;
+    if(tac==='quick')Q.push({t:'expose',s:st},{t:'aim',d:aim()*.8},{t:'fire'});
+    else if(tac==='patient')Q.push({t:'wait',d:rand(.5,1.2),react:true},{t:'expose',s:st},{t:'aim',d:aim()},{t:'fire'});
+    else if(tac==='fake')Q.push({t:'expose',s:st},{t:'wait',d:rand(.3,.55)},{t:'hide'},{t:'wait',d:rand(.35,.75)},{t:'expose',s:other},{t:'aim',d:aim()*.85},{t:'fire'});
+    else Q.push({t:'expose',s:st},{t:'aim',d:aim()*.8},{t:'fire',force:true},{t:'wait',d:BOLT_T+.05},{t:'aim',d:aim()*.5},{t:'fire',force:true});
+    if(tac!=='breaker'&&Math.random()<d.burst)Q.push({t:'wait',d:BOLT_T+.05},{t:'aim',d:aim()*.55},{t:'fire'});
+    Q.push({t:'wait',d:rand(.12,.3)},{t:'hide'});
+    return Q;
   },
-  playerTurn(){
-    this.reset();const d=this.d();const Q=[];
-    if(this.me.stance!=='hide')Q.push({t:'wait',d:rand(d.linger[0],d.linger[1])},{t:'hide'});
-    if(this.me.mag<=1)Q.push({t:'reload'});
-    if(Math.random()<d.scout+.15){Q.push({t:'wait',d:rand(.8,2.6)},{t:'expose',s:this.chooseStance()},{t:'wait',d:rand(.7,1.4)*(1+d.scout)},{t:'hide'});}
-    this.q=Q;this.onDone=null;
+  // runs whenever the plan is empty: get down, reload, watch for a while, then attack
+  plan(){
+    const me=this.me,d=this.d(),Q=[];
+    if(me.stance!=='hide')Q.push({t:'hide'});
+    if(me.mag<=1&&me.reserve>0)Q.push({t:'reload'});
+    Q.push({t:'wait',d:rand(d.idle[0],d.idle[1]),react:true});
+    Q.push(...this.attack(false));
+    this.q=Q;
   },
+  duck(then){this.q=[{t:'hide'},{t:'wait',d:rand(.4,.9)},...(then||[])];this.cur=null;this.aiming=false;laser.visible=laserDot.visible=false;},
   onHit(){ // rival was hit
     if(this.me.dead)return;
-    if(this.aiming&&Math.random()<.45){this.q=[{t:'hide'},{t:'wait',d:.8},{t:'done'}];this.cur=null;this.aiming=false;laser.visible=laserDot.visible=false;toast('Rival ducked','good');}
-    else if(this.aiming){this.cur.d+=.55;}
-    else if(!this.enemyTurnActive){this.q=[{t:'hide'}];this.cur=null;}
+    if(this.aiming&&Math.random()<.45){this.duck();toast('Rival ducked','good');}
+    else if(this.aiming&&this.cur&&this.cur.t==='aim'){this.cur.d+=.45;}
+    else if(this.me.stance!=='hide'){this.duck();}
   },
+  lookedAt(){const p=this.foe,o=p.chestPos(),to=this.me.chestPos().sub(o).normalize();return aimDir(p).dot(to)>.996;},
   targetPoint(out){
     const f=this.foe,d=this.d();
     if(f.stance!=='hide'&&f.stanceT>.15){ if(!this._head||Math.random()<.004)this._head=Math.random()<d.head; return this._head?out.copy(f.headPos()):out.copy(f.chestPos());}
     return out.copy(f.headPos()); // hidden: shoot where the head is — cover takes it unless it has been broken
   },
   update(dt){
-    const me=this.me;if(!me||me.dead||this.foe.dead){laser.visible=laserDot.visible=false;return;}
-    if(!this.cur){this.cur=this.q.shift();if(!this.cur){return;}this.cur.el=0;this.startAction(this.cur);if(!this.cur)return;}
+    const me=this.me,foe=this.foe;if(!me||me.dead||foe.dead||TM.phase!=='fight'){laser.visible=laserDot.visible=false;return;}
+    const d=this.d();
+    this.foeUp=foe.stance!=='hide'?this.foeUp+dt:0;
+    // your scope on it before it fires: it may duck and come back from another spot
+    if(this.cur&&this.cur.t==='aim'&&this.cur.el<this.cur.d*.75&&foe.scoped&&foe.stance!=='hide'&&Math.random()<d.dodge*dt&&this.lookedAt())this.duck(this.attack(true));
+    if(!this.cur){if(!this.q.length)this.plan();this.cur=this.q.shift();this.cur.el=0;this.startAction(this.cur);if(!this.cur)return;}
     const c=this.cur;c.el+=dt;
-    if(c.t==='wait'){if(c.el>=c.d)this.cur=null;}
+    if(c.t==='wait'){
+      // you have been up too long: it counter-attacks
+      if(c.react&&me.stance==='hide'&&this.foeUp>d.react[0]&&c.el-(c.roll||0)>d.react[0]){c.roll=c.el;if(Math.random()<d.react[1]){this.q=this.attack(true);this.cur=null;return;}}
+      if(c.el>=c.d)this.cur=null;}
     else if(c.t==='expose'){if(me.ready())this.cur=null;}
     else if(c.t==='reload'){if(!me.reloading)this.cur=null;}
     else if(c.t==='aim'){
-      const tgt=this.targetPoint(new V3());this.aimPt.lerp(tgt,1-Math.exp(-this.d().track*dt));
+      // holding an angle on your cover: the moment you show, it fires after a short reaction
+      if(c.hold&&!c.seen&&foe.stance!=='hide'&&foe.stanceT>.1){c.seen=true;c.d=Math.min(c.d,c.el+d.aim[0]*.55);}
+      const tgt=this.targetPoint(new V3());this.aimPt.lerp(tgt,1-Math.exp(-d.track*dt));
       this.trackAim();this.drawLaser();
-      if(Math.floor(c.el*2)!==Math.floor((c.el-dt)*2)&&c.el<c.d-.2)SND.warn&&0;
       if(c.el>=c.d){this.cur=null;}
     }
-    if(this.aiming&&(!c||c.t!=='aim')&&this.cur&&this.cur.t!=='aim'){this.trackAim();this.drawLaser();}
+    if(this.aiming&&this.cur&&this.cur.t!=='aim'){this.trackAim();this.drawLaser();}
   },
   startAction(c){
     const me=this.me;
@@ -1187,8 +1204,15 @@ const AI={me:null,foe:null,q:[],cur:null,aiming:false,aimPt:new V3(),lastStances
     else if(c.t==='hide'){me.setStance('hide');this.aiming=false;laser.visible=laserDot.visible=false;this.cur=null;}
     else if(c.t==='reload'){if(!me.startReload())this.cur=null;}
     else if(c.t==='aim'){if(!this.aiming){const f=this.foe;this.aimPt.copy(f.chestPos()).add(new V3(rand(-1.6,1.6),rand(-.8,.4),0));}this.aiming=true;SND.warn();}
-    else if(c.t==='fire'){this.fire();this.cur=null;}
-    else if(c.t==='done'){this.cur=null;this.enemyTurnActive=false;const cb=this.onDone;this.onDone=null;cb&&cb();}
+    else if(c.t==='fire'){
+      // you are down: often it keeps the laser on your cover for a moment instead of wasting the round
+      // otherwise it only sometimes spends the round on your cover
+      const d=this.d();
+      if(!c.force&&this.foe.stance==='hide'){
+        if(!c.held&&Math.random()<d.hold){this.cur={t:'aim',d:rand(.8,1.5),hold:true,el:0};this.q.unshift({t:'fire',held:true});return;}
+        if(Math.random()>d.press){this.aiming=false;laser.visible=laserDot.visible=false;this.cur=null;return;}
+      }
+      this.fire();this.cur=null;}
   },
   trackAim(){const me=this.me,c=me.chestPos(),d=this.aimPt.clone().sub(c);me.aimYaw=Math.atan2(d.x,d.z)-me.baseYaw;me.aimPitch=Math.atan2(d.y,Math.hypot(d.x,d.z));},
   drawLaser(){const m=this.me.muzzle(),dir=this.aimPt.clone().sub(m).normalize();const h=castBullet(m,dir,this.me,80);setLaser(m,h?h.point:m.clone().addScaledVector(dir,60));},
@@ -1206,24 +1230,19 @@ const AI={me:null,foe:null,q:[],cur:null,aiming:false,aimPt:new V3(),lastStances
   }
 };
 
-/* ---------------- match / turn manager ---------------- */
+/* ---------------- match manager ---------------- */
+// No turns: after a short intro both operators may hide, peek and shoot at any time until one falls.
 let player,enemy;
-const TM={phase:'none',t:0,dur:0,round:1,wins:[0,0],starter:0,firedAt:-1,
-  set(p,dur){this.phase=p;this.t=0;this.dur=dur;this.firedAt=-1;onPhase(p);},
+const TM={phase:'none',t:0,dur:0,round:1,wins:[0,0],
+  set(p,dur){this.phase=p;this.t=0;this.dur=dur;},
   update(dt){
     if(this.phase==='none'||this.phase==='over')return;this.t+=dt;
-    if(this.phase==='intro'&&this.t>=this.dur)this.set(this.starter===0?'player':'enemy',this.starter===0?PLAYER_TURN:ENEMY_TURN);
-    else if(this.phase==='player'){if(this.firedAt>=0&&this.t-this.firedAt>1.0)this.set('enemy',ENEMY_TURN);else if(this.t>=this.dur){toast('Turn passed','bad');this.set('enemy',ENEMY_TURN);}}
-    else if(this.phase==='enemy'){if(this.t>=this.dur){AI.reset();enemy.setStance('hide');this.set('player',PLAYER_TURN);}}
+    if(this.phase==='intro'&&this.t>=this.dur){this.set('fight',0);AI.reset();toast('Engage');}
     else if(this.phase==='roundEnd'&&this.t>=this.dur)nextRound();
   }
 };
-function onPhase(p){
-  if(p==='player'){AI.playerTurn();}
-  else if(p==='enemy'){AI.enemyTurn(()=>{if(TM.phase==='enemy')TM.set('player',PLAYER_TURN);});}
-}
 function startMatch(){
-  G.stats={shots:0,hits:0,heads:0,cover:0,taken:0};TM.round=1;TM.wins=[0,0];TM.starter=0;
+  G.stats={shots:0,hits:0,heads:0,cover:0,taken:0};TM.round=1;TM.wins=[0,0];
   AI.hab={hid:0,exp:0};AI.lastStances=[];AI.lastTactics=[];
   startRound();
 }
@@ -1246,9 +1265,9 @@ function onDeath(f){
 }
 function nextRound(){
   if(TM.wins[0]>=2||TM.wins[1]>=2){TM.phase='over';showResult(TM.wins[0]>=2);return;}
-  TM.round++;TM.starter^=1;startRound();
+  TM.round++;startRound();
 }
-const canAct=()=>G.state==='play'&&!G.paused&&['player','enemy'].includes(TM.phase)&&!player.dead;
+const canAct=()=>G.state==='play'&&!G.paused&&TM.phase==='fight'&&!player.dead;
 
 /* ---------------- player actions ---------------- */
 function pStance(s){if(!canAct())return;if(s==='hide'&&player.stance==='hide')return;player.autoHide=-1;player.setStance(s);updateCtl();}
@@ -1269,8 +1288,6 @@ function pShoot(){
   FX.muzzle(m,end.clone().sub(m).normalize());FX.tracer(m,end);SND.shot(false);shake(.22);
   if(hit)applyHit(hit,p,dir);
   p.aimPitch+=.012;kick=1;
-  if(TM.phase==='player'&&TM.firedAt<0)TM.firedAt=TM.t;
-  p.autoHide=.6;
   if(p.mag===0&&p.reserve>0)setTimeout(()=>{if(canAct()&&p.mag===0)p.startReload();},700);
 }
 
@@ -1385,7 +1402,7 @@ function renderArenas(){
 }
 function applySkins(){player.skin=G.skin;enemy.skin=G.skin==='ghost'?'ranger':'ghost';player.build();enemy.build();player.reset();enemy.reset();$('#you-name').textContent=SKINS[player.skin].name;$('#foe-name').textContent=SKINS[enemy.skin].name;}
 function placeMenuFighters(){[player,enemy].forEach(f=>{f.menu=true;f.reset();});}
-const TIPS=['Your shot ends your turn. Make it count, then you are back in cover automatically.','The red laser shows the rival’s aim. If the dot is on you, get down.','Peeking shows less of you than standing, but the rival can still find your shoulder.','Unscoped shots drift. Right-click (or SCOPE) for a steady sight picture.','Break the middle of the rival’s cover and their head shows even while they hide.'];
+const TIPS=['Do not stay up after a shot: the bolt takes a second, and the rival is waiting for it.','Stay exposed too long and the rival counter-attacks. Peek, shoot, get down.','If the laser sits on your cover, the rival is holding that angle. Peek the other side.','The red laser shows the rival’s aim. If the dot is on you, get down.','Peeking shows less of you than standing, but the rival can still find your shoulder.','Unscoped shots drift. Right-click (or SCOPE) for a steady sight picture.','Break the middle of the rival’s cover and their head shows even while they hide.'];
 async function deploy(){
   SND.init();show('loading');const bar=$('#load-bar'),st=$('#load-step');$('#load-title').textContent=ARENAS[G.arena].name;$('#load-tip').textContent=ARENAS[G.arena].tip+' '+pick(TIPS);
   const step=async(p,txt,fn)=>{st.textContent=txt;bar.style.width=p+'%';await new Promise(r=>setTimeout(r,120));fn&&fn();await new Promise(r=>setTimeout(r,16));};
@@ -1439,15 +1456,16 @@ function updateHUD(dt){
   [['#you-pips',0],['#foe-pips',1]].forEach(([id,w])=>{const c=$(id).children;for(let i=0;i<2;i++)c[i].classList.toggle('on',i<TM.wins[w]);});
   setTxt('#round-lbl',`Round ${TM.round} · best of 3`);
   const pill=$('#turn-pill'),sub=$('#turn-sub');let pt='Get ready',pc='you',st='Hide behind cover',alert=false,frac=1;
-  if(TM.phase==='player'){pt='Your turn';frac=1-TM.t/TM.dur;
-    st=player.reloading?'Reloading':player.stance==='hide'?(enemy.stance!=='hide'?'Rival exposed — rise and shoot':'Rise or peek to take a shot'):enemy.stance!=='hide'?'Rival exposed — SHOOT':'Aim at the rival or break their cover';}
-  else if(TM.phase==='enemy'){pt='Enemy turn';pc='foe';frac=AI.aiming?Math.max(0,1-AI.cur?.el/(AI.cur?.d||1)):1;
-    if(AI.aiming){st=player.stance==='hide'?'Rival is aiming — stay down':'Rival is aiming — HIDE!';alert=player.stance!=='hide';}else st=enemy.stance==='hide'?'Rival is in cover — wait':'Rival is moving';}
+  if(TM.phase==='fight'){
+    if(AI.aiming){pt='Rival aiming';pc='foe';const c=AI.cur;frac=c&&c.t==='aim'?Math.max(0,1-c.el/c.d):0;
+      st=player.stance==='hide'?'Laser on your cover — wait, or peek the other side':'In their sights — HIDE or shoot first!';alert=player.stance!=='hide';}
+    else{pt='Engage';
+      st=player.reloading?'Reloading':player.stance==='hide'?(enemy.stance!=='hide'?'Rival exposed — rise and shoot':'Rise or peek to take a shot'):enemy.stance!=='hide'?'Rival exposed — SHOOT':'Watch their cover, or break it';}}
   else if(TM.phase==='intro'){pt=`Round ${TM.round}`;st='Take cover';}
   else if(TM.phase==='roundEnd'){pt=TM.wins[0]+TM.wins[1]>0?'Round over':'';st=enemy.dead?'Rival down':'You are down';}
   setTxt('#turn-pill',pt);if(pill.dataset.c!==pc){pill.className=pc;pill.dataset.c=pc;}
   setTxt('#turn-sub',st);sub.classList.toggle('alert',alert);
-  $('#turn-fill').style.width=(clamp(frac,0,1)*100).toFixed(1)+'%';$('#turn-fill').style.background=TM.phase==='enemy'?'var(--danger)':'var(--amber)';
+  $('#turn-fill').style.width=(clamp(frac,0,1)*100).toFixed(1)+'%';$('#turn-fill').style.background=pc==='foe'?'var(--danger)':'var(--amber)';
   const scoped=camera.fov<12;$('#scope').classList.toggle('show',scoped);$('#xhair').classList.toggle('show',!scoped&&player.stance!=='hide'&&!player.dead);
   if(scoped){const o=camera.getWorldPosition(new V3()),d=camera.getWorldDirection(new V3());const h=castBullet(o,d,player,200);setTxt('#range',h?`${Math.round(h.distance)} m`:'— m');}
   updateCtl();
