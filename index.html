@@ -381,7 +381,7 @@ body.touch #ammo{bottom:var(--bot)}
    effects · combat · fighter · enemy AI · turn manager · camera · input ·
    UI screens · main loop.
    GLB hook: arena / character models live under models/ (built by art/*.py in Blender).
-   Supported keys: ghost, ranger, rifle (characters) and rooftop, construction (arenas).
+   Keys: ghost, ranger (characters, rifle included) and rooftop, construction (arenas).
    ===================================================================== */
 // Models come from jsDelivr (fast global CDN mirror of this GitHub repo), pinned to the commit
 // that last changed models/ so caches never serve stale files. art/pin_models.sh updates MODELS_REV.
@@ -395,6 +395,8 @@ const ASSETS = { enabled:true, bases:LOCAL_DEV?['models/']:[MODELS_CDN,'models/'
   arenas:{
     rooftop:{ glb:'rooftop_arena.glb', ao:'rooftop_ao.jpg', env:'sky_sunset.hdr' },
     construction:{ glb:'construction_arena.glb', ao:'construction_ao.jpg', env:'sky_midday.hdr' } },
+  // Blender operators (art/build_characters.py): one Draco GLB each with rigid body segments + rifle
+  chars:{ ghost:'ghost.glb', ranger:'ranger.glb' },
   loaded:{}, ao:{}, env:{}, jobs:{}, prog:{} };
 
 const $ = s => document.querySelector(s);
@@ -529,7 +531,7 @@ const SND={ctx:null,nb:null,
 };
 
 /* ---------------- character model ---------------- */
-function disposeTree(o){o.traverse(n=>{if(n.geometry)n.geometry.dispose();if(n.material){(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>m.dispose());}});}
+function disposeTree(o){o.traverse(n=>{if(n.geometry&&!n.userData.shared)n.geometry.dispose();if(n.material){(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>m.dispose());}});}
 /* ---------------- character + rifle models (detailed, procedural) ---------------- */
 const FACE={};
 function faceTex(key){
@@ -1038,16 +1040,22 @@ class Fighter{
   get left(){const f=this.facing;return new V3(f.z,0,-f.x);}
   build(){
     if(this.root){scene.remove(this.root);disposeTree(this.root);}
-    Object.assign(this,buildFighterModel(this.skin));
+    this.glbOn=false;Object.assign(this,buildFighterModel(this.skin));
     this.meshes.forEach(m=>m.userData.fighter=this);
     scene.add(this.root);this.attachGLB();
   }
+  // Blender model: each seg_* mesh has its origin on a joint of this procedural rig, so it rides the
+  // same poses and arm IK. The procedural meshes stay as invisible hit zones (raycasts ignore .visible).
   attachGLB(){
-    this.mixer=null;const a=ASSETS.loaded[this.skin];if(!a)return;
-    const vis=a.scene;vis.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});this.root.add(vis);
-    this.meshes.forEach(m=>m.visible=false); // procedural body stays as invisible hitboxes
-    this.mixer=new THREE.AnimationMixer(vis);this.clips={};a.animations.forEach(c=>this.clips[c.name.toLowerCase()]=this.mixer.clipAction(c));this.curClip=null;
-    if(ASSETS.loaded.rifle){const r=ASSETS.loaded.rifle.scene.clone();this.gun.children.forEach(c=>c.visible=false);this.gun.add(r);}
+    this.mixer=null;const a=ASSETS.loaded[this.skin];if(!a||this.glbOn)return;
+    const bones={seg_hips:this.hips,seg_spine:this.spine,seg_neck:this.neck,seg_head:this.head,seg_gun:this.gun,
+      seg_upL:this.arms.L.sh,seg_foreL:this.arms.L.fa,seg_upR:this.arms.R.sh,seg_foreR:this.arms.R.fa,
+      seg_thighL:this.legs.L.th,seg_shinL:this.legs.L.sn,seg_thighR:this.legs.R.th,seg_shinR:this.legs.R.sn};
+    const segs=[];a.scene.traverse(o=>{if(o.isMesh&&bones[o.name])segs.push(o);});if(!segs.length)return;
+    this.root.traverse(o=>{if(o.isMesh)o.visible=false;});
+    const mat=segs[0].material.clone();mat.emissive=new THREE.Color(0);mat.envMapIntensity=1;this.mats.glb=mat;
+    for(const o of segs){const m=new THREE.Mesh(o.geometry,mat);m.name=o.name;m.userData.shared=true;m.castShadow=true;m.receiveShadow=true;bones[o.name].add(m);}
+    this.glbOn=true;
   }
   playClip(name){if(!this.mixer)return;const c=this.clips[name];if(!c||this.curClip===c)return;c.reset().fadeIn(.2).play();if(this.curClip)this.curClip.fadeOut(.2);this.curClip=c;}
   reset(){
@@ -1459,13 +1467,26 @@ function loadArena(key){
     const pm=new THREE.PMREMGenerator(renderer);ASSETS.env[key]=pm.fromEquirectangular(t).texture;t.dispose();pm.dispose();}).catch(warn(A.env)));
   return ASSETS.jobs[key]=Promise.all(jobs).then(()=>{P.done=true;});
 }
+// both operator models load once, alongside the first arena; fighters pick them up as they arrive
+function loadChars(){
+  if(ASSETS.jobs.chars)return ASSETS.jobs.chars;
+  if(!ASSETS.enabled||!THREE.GLTFLoader)return Promise.resolve();
+  const fetchAny=(load,f,onP)=>ASSETS.bases.reduce((pr,b,i)=>i===0?load(b+f,onP):pr.catch(()=>load(b+f,onP)),null);
+  const P=ASSETS.prog.chars={files:{},done:false};
+  const jobs=Object.entries(ASSETS.chars).map(([k,f])=>{const F=P.files[f]={l:0,t:1e6};
+    return fetchAny((u,p)=>gltfLoader().loadAsync(u,p),f,e=>{if(!e)return;if(e.lengthComputable&&e.total)F.t=e.total;F.l=e.loaded;})
+      .then(g=>{F.l=F.t;ASSETS.loaded[k]=g;fighters.forEach(x=>{if(x.skin===k)x.attachGLB();});}).catch(e=>console.warn('asset failed',f,e));});
+  return ASSETS.jobs.chars=Promise.all(jobs).then(()=>{P.done=true;});
+}
 // full-screen loader over everything until the arena's model is loaded, built and drawn once,
 // so the procedural stand-in never shows
 let arenaReq=0;   // only the latest openArena() may drive or close the loader
 async function openArena(key,label){
   const my=++arenaReq;BOOT.show();BOOT.set(4,label);
-  const iv=setInterval(()=>{if(my!==arenaReq)return;const P=ASSETS.prog[key];if(P){const f=P.frac();BOOT.set(6+86*f,f>=.999?'Preparing arena':label);}},80);
-  try{await loadArena(key);}catch(e){console.warn(e);}
+  const withChars=!(ASSETS.prog.chars&&ASSETS.prog.chars.done);
+  const frac=()=>{let l=0,t=0;for(const P of [ASSETS.prog[key],withChars&&ASSETS.prog.chars])if(P)for(const k in P.files){const f=P.files[k];t+=f.t;l+=Math.min(f.l,f.t);}return t?l/t:0;};
+  const iv=setInterval(()=>{if(my!==arenaReq)return;const f=frac();BOOT.set(6+86*f,f>=.999?'Preparing arena':label);},80);
+  try{await Promise.all([loadArena(key),loadChars()]);}catch(e){console.warn(e);}
   clearInterval(iv);if(my!==arenaReq)return;BOOT.set(94,'Preparing arena');
   if(G.arena===key&&G.state!=='play')buildWorld(key);
   try{renderer.compile(scene,camera);}catch(e){}

@@ -51,4 +51,13 @@ sh art/pin_models.sh
 git commit -am "Pin models to the new commit" && git push
 ```
 
-Character models can be added the same way later (keys `ghost`, `ranger`, `rifle`).
+### Operators (characters)
+`models/ghost.glb` and `models/ranger.glb` are built by `art/build_characters.py` and load from the same CDN, alongside the first arena (about 2 MB each).
+- Each operator is a set of rigid body segments (`seg_hips`, `seg_spine`, `seg_head`, `seg_upL`, `seg_foreL`, ... `seg_gun`). Every segment's origin sits on a joint of the game's procedural rig, so the game parents it to that bone and keeps the poses, arm IK and hit zones.
+- Detail (fabric weave and wrinkles, leather, skin, hair, wood grain) is modelled with procedural materials and baked in Cycles into one atlas per operator: colour with ambient occlusion, normal map, roughness/metal.
+
+```bash
+CHAR=ghost  /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python art/build_characters.py
+CHAR=ranger /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python art/build_characters.py
+```
+Each takes about a minute and a half. `FAST=1` bakes small; `PREVIEW=/tmp/ghost` also renders `/tmp/ghost_full.png` and `/tmp/ghost_face.png`. Then commit `models/`, push, and run `art/pin_models.sh` as above.
