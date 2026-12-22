@@ -15,6 +15,18 @@ A sniper-only, real-time cover duel in 3D that runs in the browser. Hide, peek, 
 - Rival AI that varies its tactics (quick shot, patient wait, fake peek, cover breaking, holding an angle on your cover), counter-attacks when you stay exposed, ducks when your scope finds it first, and adapts to how you play.
 - Three levels, all meant to be a fight: **Easy** (slower aim, wider misses), **Medium** (fast, accurate, punishes campers), **Hard** (half-second shots, frequent headshots, dodges your scope).
 
+## Play with a friend (online 1v1)
+1. Press **Play with a friend**, pick the arena and press **Create room**.
+2. Send the invite link (or the 5-letter code) to your friend. Opening the link joins the room; they can also type the code.
+3. The match starts as soon as both of you have loaded the arena. The host wears the operator chosen in the menu; the friend wears the other kit.
+4. After the match both players see **Play again**. A new best of three starts on the same arena once both press it.
+
+If one player leaves or the connection drops, the other sees it straight away. The host's room stays open, so the friend can rejoin with the same link. A third player who opens the link is told the room is full.
+
+How it works: the two browsers connect directly with WebRTC through [PeerJS](https://peerjs.com) (its free cloud server only introduces the players; no game server is needed, so GitHub Pages is enough). The host runs the match: health, round results, match end and rematch. Each side streams its own stance, aim and ammo about 20 times a second, and a shot is checked on the shooter's screen and sent as an event, so a hit lands exactly where you aimed. Every message carries the match and round number, so nothing that arrives late from an earlier round can change the current one. When both players fire a killing shot at the same moment, the shot that reaches the host first wins and the other is ignored on both screens.
+
+Online play needs the live site (or `localhost`). It does not run inside a Claude artifact preview, which blocks peer-to-peer connections.
+
 ## Controls
 | Desktop | Action |
 |---|---|
@@ -29,7 +41,7 @@ A sniper-only, real-time cover duel in 3D that runs in the browser. Hide, peek, 
 On phones and tablets: drag to aim, and use the on-screen SHOOT, HIDE, PEEK, SCOPE and RELOAD buttons. Landscape works best.
 
 ## Tech
-A single `index.html`: Three.js r147 from jsDelivr, procedural models, textures and sound. No build step and no install.
+A single `index.html`: Three.js r147 from jsDelivr, PeerJS 1.5.4 from cdnjs for online play, procedural models, textures and sound. No build step and no install.
 
 Arena models are built in Blender and loaded as GLB from `models/` (the game falls back to its procedural models if they are missing). Each arena has three files:
 - `models/<arena>_arena.glb`: props, buildings and the surrounding town with photo textures (meshes are Draco-compressed and decoded in the browser with `THREE.DRACOLoader`)

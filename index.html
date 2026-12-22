@@ -209,6 +209,29 @@ body.touch #ammo{bottom:var(--bot)}
 }
 @media (max-width:640px){.hp-card{width:38vw}#turn{width:40vw}#turn-pill{font-size:13px;letter-spacing:.1em;padding:5px 10px}#turn-sub{font-size:12px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.cards{grid-template-columns:1fr}}
 @media (max-width:900px){#hint{display:none}}
+/* ---------- online lobby ---------- */
+#scr-online .box{gap:14px}
+.on-part{display:flex;flex-direction:column;gap:12px}
+.on-or{display:flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.on-or::before,.on-or::after{content:"";flex:1;height:1px;background:var(--line)}
+.on-join,.on-link{display:flex;gap:8px;flex-wrap:wrap}
+.on-input{flex:1 1 150px;min-width:0;min-height:46px;box-sizing:border-box;padding:0 14px;font-family:var(--f-display);font-size:22px;letter-spacing:.3em;text-transform:uppercase;
+  color:var(--text);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:3px;-webkit-user-select:text;user-select:text}
+.on-input::placeholder{color:rgba(233,238,241,.3)}
+.on-input:focus{outline:2px solid var(--amber-hi);outline-offset:1px}
+.on-link .on-input{font-family:var(--f-ui);font-size:14px;letter-spacing:0;text-transform:none;min-height:42px}
+.on-link .btn{min-height:42px;padding:0 16px;font-size:13px}
+.on-code{font-family:var(--f-display);font-weight:700;font-size:clamp(40px,9vw,64px);letter-spacing:.24em;color:var(--amber);line-height:1;font-variant-numeric:tabular-nums}
+.on-status{display:flex;align-items:center;gap:12px;font-size:15px}
+.on-spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--amber);animation:bootspin .9s linear infinite;flex:none;box-sizing:border-box}
+.on-msg{margin:0;font-size:15px}
+.on-msg a{color:var(--amber-hi)}
+.on-msg.bad{color:#ff8a8c}
+.btn:disabled{opacity:.55;cursor:default}
+.btn:disabled:active{transform:none}
+#r-note{margin:0;min-height:1.3em}
+#r-note.ready{color:var(--amber-hi)}
+#load-leave{align-self:flex-start}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -242,6 +265,7 @@ body.touch #ammo{bottom:var(--bot)}
     </div>
     <div class="menu-btns">
       <button class="btn primary" id="m-play">Deploy <span class="k">Enter</span></button>
+      <button class="btn" id="m-online">Play with a friend <span class="k">1v1</span></button>
       <button class="btn" id="m-chars">Operator</button>
       <button class="btn" id="m-arena">Arena &amp; difficulty</button>
       <button class="btn" id="m-help">Controls</button>
@@ -277,6 +301,7 @@ body.touch #ammo{bottom:var(--bot)}
     <div class="bar"><i id="load-bar"></i></div>
     <div id="load-step">Preparing</div>
     <div class="tip" id="load-tip"></div>
+    <button class="btn" id="load-leave" hidden>Leave</button>
   </div>
 </section>
 
@@ -310,7 +335,7 @@ body.touch #ammo{bottom:var(--bot)}
     <div class="pips" id="you-pips"><i></i><i></i></div>
   </div>
   <div class="hp-card panel" id="hp-foe">
-    <div class="hp-head"><small>Rival</small><span id="foe-name">Rival</span></div>
+    <div class="hp-head"><small id="foe-tag">Rival</small><span id="foe-name">Rival</span></div>
     <div class="hp-bar foe"><i class="chip-trail" id="foe-trail"></i><i class="fill" id="foe-fill"></i><b id="foe-hp">100</b></div>
     <div class="row" style="justify-content:space-between"><div class="pips" id="foe-pips"><i></i><i></i></div><div class="mini-ammo" id="foe-ammo"></div></div>
   </div>
@@ -369,7 +394,33 @@ body.touch #ammo{bottom:var(--bot)}
     <h2 class="res-title" id="res-title">Victory</h2>
     <div class="score" id="res-score">2 — 1</div>
     <div class="stats" id="res-stats"></div>
-    <div class="row"><button class="btn primary" id="r-rematch">Rematch</button><button class="btn" id="r-arena">Change arena</button><button class="btn" id="r-menu">Main menu</button></div>
+    <p class="note" id="r-note" hidden></p>
+    <div class="row"><button class="btn primary" id="r-again" hidden>Play again</button><button class="btn" id="r-leave" hidden>Leave</button><button class="btn primary" id="r-rematch">Rematch</button><button class="btn" id="r-arena">Change arena</button><button class="btn" id="r-menu">Main menu</button></div>
+  </div>
+</section>
+
+<!-- ONLINE 1v1 LOBBY -->
+<section id="scr-online" class="screen modal" hidden>
+  <div class="box panel">
+    <span class="eyebrow">Online 1v1 · best of three</span>
+    <h2 id="on-title">Play with a friend</h2>
+    <p class="note on-msg" id="on-msg" aria-live="polite"></p>
+    <div class="on-part" id="on-choose">
+      <div class="row"><span class="note">Arena</span><div class="seg" id="on-arena"></div></div>
+      <button class="btn primary" id="on-create" type="button">Create room</button>
+      <div class="on-or">or join a room</div>
+      <form class="on-join" id="on-join" autocomplete="off">
+        <input class="on-input" id="on-code" maxlength="5" placeholder="CODE" aria-label="Room code" autocapitalize="characters" autocorrect="off" spellcheck="false">
+        <button class="btn" type="submit" id="on-join-btn">Join</button>
+      </form>
+    </div>
+    <div class="on-part" id="on-host" hidden>
+      <span class="note">Room code</span>
+      <div class="on-code" id="on-code-big">-----</div>
+      <div class="on-link"><input class="on-input" id="on-link" readonly aria-label="Invite link"><button class="btn" id="on-copy" type="button">Copy link</button><button class="btn" id="on-share" type="button" hidden>Share</button></div>
+    </div>
+    <div class="on-status" id="on-status" hidden><i class="on-spin" aria-hidden="true"></i><span id="on-status-txt"></span></div>
+    <div class="row"><button class="btn primary" id="on-retry" type="button" hidden>Try again</button><button class="btn" id="on-back" type="button">Back</button></div>
   </div>
 </section>
 
@@ -377,6 +428,8 @@ body.touch #ammo{bottom:var(--bot)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/RGBELoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/DRACOLoader.js"></script>
+<!-- PeerJS: peer-to-peer data channel for the online 1v1 mode (WebRTC; its free cloud server only introduces the two players) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script>
 'use strict';
 /* =====================================================================
@@ -437,7 +490,7 @@ const DIFF={
 };
 const DMG={head:75,torso:40,limb:25,cover:35};
 const MAG=5, RESERVE=25, RELOAD_T=2.1, BOLT_T=1.25;
-const G={state:'menu',skin:'ghost',arena:'rooftop',diff:'veteran',paused:false,stats:null,sound:true};
+const G={state:'menu',mode:'bot',skin:'ghost',arena:'rooftop',diff:'veteran',paused:false,stats:null,sound:true};
 
 /* ---------------- renderer ---------------- */
 const canvas=$('#stage');
@@ -950,6 +1003,8 @@ function buildCovers(){
     col.userData.piece=piece;world.pieces.push(piece);
   }
   world.coverGroup.updateMatrixWorld(true);
+  // online: piece i on one side's screen is piece mirror[i] on the other's (half turn about Y)
+  world.mirror=world.pieces.map(p=>{const s=p.spec;return world.pieces.findIndex(q=>q.type===p.type&&Math.abs(q.spec.x+s.x)<.02&&Math.abs(q.spec.z+s.z)<.02&&Math.abs(q.spec.y-s.y)<.02);});
 }
 function damagePiece(piece,dmg,hit){
   if(!piece.alive||piece.max===Infinity)return false;
@@ -1102,15 +1157,15 @@ function castBullet(origin,dir,shooter,far=120){
   const hits=raycaster.intersectObjects(filtered,false);
   return hits[0]||null;
 }
-function applyHit(hit,shooter,dir){
-  const obj=hit.object,n=hit.face?hit.face.normal.clone().transformDirection(obj.matrixWorld):dir.clone().negate();
+function applyHit(hit,shooter,dir,cosmetic){
+  const obj=hit.object,n=hit.n?hit.n:hit.face?hit.face.normal.clone().transformDirection(obj.matrixWorld):dir.clone().negate();
   const byPlayer=shooter.isPlayer;
   if(obj.userData.fighter){
     const f=obj.userData.fighter,zone=obj.userData.zone,dmg=DMG[zone]||25;
-    f.takeHit(dmg,zone,dir);
+    if(!cosmetic)f.takeHit(dmg,zone,dir);
     BLOOD.hit(hit.point.clone(),dir.clone().normalize(),zone);SND.impact('flesh');
     if(byPlayer){hitMarker(zone==='head');SND.hitTick(zone==='head');G.stats.hits++;if(zone==='head'){G.stats.heads++;toast('Headshot','good');}else toast(zone==='torso'?'Body hit':'Limb hit','good');}
-    else{G.stats.taken+=dmg;}
+    else if(!cosmetic){G.stats.taken+=dmg;}
     return;
   }
   const piece=obj.userData.piece,kind=piece?piece.kind:obj.userData.kind||'concrete';
@@ -1172,6 +1227,8 @@ class Fighter{
     if(this.health<=0)this.die();
     else if(this.onHit)this.onHit(zone);
   }
+  // online: the host sends this fighter's health; play the hit for whatever it took off
+  netHealth(hp,zone,dir){if(this.dead||typeof hp!=='number')return;const dmg=this.health-hp;if(dmg<=.001)return;if(this.isPlayer&&G.stats)G.stats.taken+=dmg;this.takeHit(dmg,zone||'torso',dir||new V3(0,0,1));}
   die(){this.dead=true;this.scoped=false;this.reloading=false;onDeath(this);}
   pointWorld(obj,local){return obj.localToWorld(local.clone());}
   muzzle(){return this.gun.localToWorld(this.gun.userData.pts.muzzle.clone());}
@@ -1183,7 +1240,7 @@ class Fighter{
     this.stanceT+=dt;this.bolt=Math.max(0,this.bolt-dt);this.recoil=damp(this.recoil,0,8,dt);this.flinch=damp(this.flinch,0,5,dt);
     if(this.flashT>0){this.flashT-=dt;if(this.flashT<=0)Object.values(this.mats).forEach(m=>m.emissive&&m.emissive.setHex(0));}
     if(this.autoHide>0){this.autoHide-=dt;if(this.autoHide<=0){this.autoHide=-1;this.setStance('hide');}}
-    if(this.reloading){this.reloadT+=dt;if(this.reloadT>=RELOAD_T){const take=Math.min(MAG-this.mag,this.reserve);this.mag+=take;this.reserve-=take;this.reloading=false;}}
+    if(this.reloading){this.reloadT+=dt;if(this.netDriven)this.reloadT=Math.min(this.reloadT,RELOAD_T*.98);else if(this.reloadT>=RELOAD_T){const take=Math.min(MAG-this.mag,this.reserve);this.mag+=take;this.reserve-=take;this.reloading=false;}}
     const name=this.poseName(),T=POSES[name];
     const lean=this.stance==='peekL'&&!this.dead&&!this.menu?-.17:this.stance==='peekR'&&!this.dead&&!this.menu?.17:0;
     const rate=this.dead?4:11;
@@ -1340,6 +1397,7 @@ function startRound(){
   const d=enemy.base.clone().add(new V3(0,1.35,0)).sub(camP);player.aimYaw=normAng(Math.atan2(d.x,d.z)-player.baseYaw);player.aimPitch=Math.atan2(d.y,Math.hypot(d.x,d.z));
   enemy.aimYaw=0;enemy.aimPitch=0;
   TM.set('intro',2.2);banner(`Round ${TM.round}`,TM.wins[0]+TM.wins[1]===2?'Decider':'Best of three');
+  NET.roundStarted();
 }
 function normAng(a){while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a;}
 function onDeath(f){
@@ -1385,7 +1443,8 @@ const KC={on:false,t:0,from:new V3(),to:new V3(),dir:new V3(),side:new V3(),vict
   }
 };
 function nextRound(){
-  if(TM.wins[0]>=2||TM.wins[1]>=2){TM.phase='over';showResult(TM.wins[0]>=2);return;}
+  if(NET.on&&!NET.host)return;   // online, the host runs the match and this side follows its messages
+  if(TM.wins[0]>=2||TM.wins[1]>=2){TM.phase='over';if(NET.on)NET.send({t:'over',m:NET.m,wins:TM.wins.slice()});showResult(TM.wins[0]>=2);return;}
   TM.round++;startRound();
 }
 const canAct=()=>G.state==='play'&&!G.paused&&TM.phase==='fight'&&!player.dead;
@@ -1408,7 +1467,8 @@ function pShoot(){
   const m=p.muzzle();const end=hit?hit.point:origin.clone().addScaledVector(dir,140);
   FX.muzzle(m,end.clone().sub(m).normalize());FX.tracer(m,end);SND.shot(false);shake(.22);
   G.lastShot={from:m.clone(),to:end.clone()};
-  if(hit)applyHit(hit,p,dir);
+  if(hit)applyHit(hit,p,dir,NET.on&&!NET.host);   // the guest shows its hit at once; the host decides the damage
+  if(NET.on)NET.sendShot(m,end,dir,hit);
   p.aimPitch+=.012;kick=1;
   if(p.mag===0&&p.reserve>0)setTimeout(()=>{if(canAct()&&p.mag===0)p.startReload();},700);
 }
@@ -1475,7 +1535,7 @@ document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockEleme
 let lockLostPause=true;
 addEventListener('keydown',e=>{
   SND.init();
-  if(e.key==='Escape'){if(G.state==='play')setPause(!G.paused);else if(['chars','arenas','help'].includes(G.state))show('menu');return;}
+  if(e.key==='Escape'){if(G.state==='play')setPause(!G.paused);else if(['chars','arenas','help'].includes(G.state))show('menu');else if(G.state==='online')NET.back();return;}
   if(G.state==='menu'&&e.key==='Enter'){deploy();return;}
   if(G.state!=='play'||G.paused||e.repeat)return;
   const k=e.key.toLowerCase();
@@ -1489,7 +1549,7 @@ addEventListener('blur',()=>{if(G.state==='play'&&!G.paused&&!G.noAutoPause)setP
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.state==='play'&&!G.paused&&!G.noAutoPause)setPause(true);});
 
 /* ---------------- UI ---------------- */
-const screens=['menu','chars','arenas','loading','pause','result','help'];
+const screens=['menu','chars','arenas','loading','pause','result','help','online'];
 function show(s){
   screens.forEach(k=>$('#scr-'+k).hidden=(k!==s));
   $('#hud').hidden=!(s==='play'||s==='pause');
@@ -1507,6 +1567,7 @@ function hurtFlash(){$('#dmg').style.transition='none';$('#dmg').style.opacity=1
 function setPause(on){
   if(G.state!=='play'&&!(G.state==='pause'))return;
   G.paused=on;$('#scr-pause').hidden=!on;
+  $('#p-restart').hidden=NET.on;$('#p-quit').textContent=NET.on?'Leave match':'Main menu';
   if(on&&document.pointerLockElement){lockLostPause=false;document.exitPointerLock();setTimeout(()=>lockLostPause=true,50);}
 }
 function renderLoadout(){const l=$('#loadout');l.innerHTML='';[['Operator',SKINS[G.skin].name],['Arena',ARENAS[G.arena].name],['Difficulty',DIFF[G.diff].label]].forEach(([k,v])=>{const c=document.createElement('span');c.className='chip';c.append(k+' ');const b=document.createElement('b');b.textContent=v;c.append(b);l.append(c);});}
@@ -1526,8 +1587,8 @@ function renderArenas(){
 function applySkins(){player.skin=G.skin;enemy.skin=G.skin==='ghost'?'ranger':'ghost';player.build();enemy.build();player.reset();enemy.reset();$('#you-name').textContent=SKINS[player.skin].name;$('#foe-name').textContent=SKINS[enemy.skin].name;}
 function placeMenuFighters(){[player,enemy].forEach(f=>{f.menu=true;f.reset();});}
 const TIPS=['Do not stay up after a shot: the bolt takes a second, and the rival is waiting for it.','Stay exposed too long and the rival counter-attacks. Peek, shoot, get down.','If the laser sits on your cover, the rival is holding that angle. Peek the other side.','The red laser shows the rival’s aim. If the dot is on you, get down.','Peeking shows less of you than standing, but the rival can still find your shoulder.','Unscoped shots drift. Right-click (or SCOPE) for a steady sight picture.','Break the middle of the rival’s cover and their head shows even while they hide.'];
-async function deploy(){
-  SND.init();show('loading');const bar=$('#load-bar'),st=$('#load-step');$('#load-title').textContent=ARENAS[G.arena].name;$('#load-tip').textContent=ARENAS[G.arena].tip+' '+pick(TIPS);
+async function prepareScene(){
+  show('loading');$('#load-leave').hidden=!NET.on;const bar=$('#load-bar'),st=$('#load-step');$('#load-title').textContent=ARENAS[G.arena].name;$('#load-tip').textContent=ARENAS[G.arena].tip+' '+pick(TIPS);
   const step=async(p,txt,fn)=>{st.textContent=txt;bar.style.width=p+'%';await new Promise(r=>setTimeout(r,120));fn&&fn();await new Promise(r=>setTimeout(r,16));};
   if(!arenaReady(G.arena)){st.textContent='Loading models';bar.style.width='8%';await loadArena(G.arena);}
   await step(15,'Building arena',()=>{if(world.cfg!==ARENAS[G.arena]||(ASSETS.loaded[G.arena]&&!world.glb))buildWorld(G.arena);});
@@ -1535,11 +1596,16 @@ async function deploy(){
   await step(65,'Briefing operators',()=>applySkins());
   await step(85,'Compiling shaders',()=>renderer.compile(scene,camera));
   await step(100,'Ready');
+}
+async function deploy(){
+  SND.init();if(NET.on||G.state==='loading')return;
+  await prepareScene();
+  if(NET.on||G.state!=='loading')return;
   show('play');G.paused=false;startMatch();updateCtl();
 }
 function showResult(win){
   G.state='result';if(document.pointerLockElement){lockLostPause=false;document.exitPointerLock();setTimeout(()=>lockLostPause=true,50);}
-  $('#res-arena').textContent=ARENAS[G.arena].name+' · '+DIFF[G.diff].label;const t=$('#res-title');t.textContent=win?'Victory':'Defeat';t.className='res-title '+(win?'win':'lose');
+  $('#res-arena').textContent=ARENAS[G.arena].name+' · '+(NET.on?'Online 1v1':DIFF[G.diff].label);NET.resultShown();const t=$('#res-title');t.textContent=win?'Victory':'Defeat';t.className='res-title '+(win?'win':'lose');
   $('#res-score').textContent=`${TM.wins[0]} — ${TM.wins[1]}`;
   const s=G.stats,acc=s.shots?Math.round(s.hits/s.shots*100):0;
   $('#res-stats').innerHTML=[[s.shots,'Shots'],[s.hits,'Hits'],[acc+'%','Accuracy'],[s.heads,'Headshots'],[s.cover,'Cover broken'],[s.taken,'Damage taken']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
@@ -1550,9 +1616,10 @@ const KEYS=[['Mouse / drag','Aim while exposed'],['Left click · Space','Shoot (
 $('#m-play').onclick=deploy;$('#m-chars').onclick=()=>{SND.init();show('chars');renderChars();};$('#m-arena').onclick=()=>{SND.init();show('arenas');renderArenas();};$('#m-help').onclick=()=>show('help');
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{SND.ui();const g=b.dataset.go;show(g);if(g==='chars')renderChars();if(g==='arenas')renderArenas();});
 $('#a-deploy').onclick=deploy;
+$('#m-online').onclick=()=>{SND.init();SND.ui();NET.open();};
 $('#p-resume').onclick=()=>setPause(false);
-$('#p-restart').onclick=()=>{setPause(false);startMatch();};
-$('#p-quit').onclick=()=>{KC.stop();G.paused=false;$('#scr-pause').hidden=true;TM.phase='none';AI.reset();placeMenuFighters();show('menu');};
+$('#p-restart').onclick=()=>{if(NET.on)return;setPause(false);startMatch();};
+$('#p-quit').onclick=()=>{if(NET.on){NET.leave();NET.ui='choose';show('menu');return;}KC.stop();G.paused=false;$('#scr-pause').hidden=true;TM.phase='none';AI.reset();placeMenuFighters();show('menu');};
 $('#p-sound').onclick=()=>{G.sound=!G.sound;$('#p-sound').textContent='Sound: '+(G.sound?'on':'off');};
 $('#r-rematch').onclick=()=>{show('play');G.paused=false;startMatch();};
 $('#r-arena').onclick=()=>{TM.phase='none';placeMenuFighters();show('arenas');renderArenas();};
@@ -1577,10 +1644,10 @@ function updateHUD(dt){
   const fa=$('#foe-ammo').children;for(let i=0;i<MAG;i++)fa[i].classList.toggle('spent',i>=enemy.mag);
   setTxt('#reserve',String(player.reserve));setW('#reload-fill',player.reloading?player.reloadT/RELOAD_T*100:0);
   [['#you-pips',0],['#foe-pips',1]].forEach(([id,w])=>{const c=$(id).children;for(let i=0;i<2;i++)c[i].classList.toggle('on',i<TM.wins[w]);});
-  setTxt('#round-lbl',`Round ${TM.round} · best of 3`);
+  setTxt('#round-lbl',`Round ${TM.round} · best of 3`+(NET.on&&NET.rtt?` · ${Math.round(NET.rtt)} ms`:''));
   const pill=$('#turn-pill'),sub=$('#turn-sub');let pt='Get ready',pc='you',st='Hide behind cover',alert=false,frac=1;
   if(TM.phase==='fight'){
-    if(AI.aiming){pt='Rival aiming';pc='foe';const c=AI.cur;frac=c&&c.t==='aim'?Math.max(0,1-c.el/c.d):0;
+    if(NET.on?NET.foeAiming:AI.aiming){pt=NET.on?'Friend aiming':'Rival aiming';pc='foe';const c=AI.cur;frac=NET.on?1:c&&c.t==='aim'?Math.max(0,1-c.el/c.d):0;
       st=player.stance==='hide'?'Laser on your cover — wait, or peek the other side':'In their sights — HIDE or shoot first!';alert=player.stance!=='hide';}
     else{pt='Engage';
       st=player.reloading?'Reloading':player.stance==='hide'?(enemy.stance!=='hide'?'Rival exposed — rise and shoot':'Rise or peek to take a shot'):enemy.stance!=='hide'?'Rival exposed — SHOOT':'Watch their cover, or break it';}}
@@ -1593,6 +1660,340 @@ function updateHUD(dt){
   if(scoped){const o=camera.getWorldPosition(new V3()),d=camera.getWorldDirection(new V3());const h=castBullet(o,d,player,200);setTxt('#range',h?`${Math.round(h.distance)} m`:'— m');}
   updateCtl();
 }
+
+/* ---------------- online 1v1: two browsers, peer to peer (PeerJS over WebRTC) ----------------
+   The host (who made the room) runs the match: health, round results, match end and rematch.
+   Each side owns its own stance, aim and ammo and streams them about 20 times a second; a shot is
+   checked on the shooter's screen and sent as an event, and the host decides what damage it does.
+   Both arenas are point-symmetric, so the other side's world maps onto ours by a half turn about Y:
+   (x,y,z) → (−x,y,−z). Stances and aim angles carry over unchanged.
+   Every match message carries the match id (m) and, inside a match, the round (r), so nothing that
+   arrives late from an earlier round or match can touch the current one. The data channel is
+   reliable and ordered, so the host's messages always arrive in the order it made its decisions. */
+const NET_PROTO=1,ROOM_PREFIX='sniperduel-v1-',SITE_URL='https://ahmediftikhar02.github.io/Sniper-Duel-Game/';
+const CODE_CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const ON_SITE=LOCAL_DEV||location.href.startsWith(SITE_URL);
+const r3=n=>Math.round(n*1000)/1000;
+const mir=v=>[r3(-v.x),r3(v.y),r3(-v.z)];
+const unm=a=>new V3(-a[0],a[1],-a[2]);
+const NET={
+  peer:null,conn:null,host:false,code:'',ui:'choose',sid:0,m:0,last:'create',accepted:false,byeSeen:false,
+  ready:{me:false,them:false},votes:{me:false,them:false},
+  lastRecv:0,rtt:0,hb:null,joinTO:null,sendT:0,lastKey:'',
+  aim:null,aimInit:false,foeAiming:false,why:'',err:'',
+  get on(){return G.mode==='online';},
+  newId(){return 1+Math.floor(Math.random()*2e9);},
+  genCode(){let s='';for(let i=0;i<5;i++)s+=CODE_CH[Math.floor(Math.random()*CODE_CH.length)];return s;},
+  clean(s){return String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);},
+  link(){return (LOCAL_DEV&&location.protocol!=='file:'?location.origin+location.pathname:SITE_URL)+'?room='+this.code;},
+  send(o){const c=this.conn;if(!c||!c.open)return false;try{c.send(o);return true;}catch(e){console.warn('send failed',e);return false;}},
+
+  /* ---- connection ---- */
+  makePeer(id){
+    return new Promise((res,rej)=>{
+      if(typeof Peer!=='function'){rej({type:'no-lib'});return;}
+      let p,done=false;
+      try{p=id?new Peer(id,{debug:0}):new Peer({debug:0});}catch(e){rej({type:'browser-incompatible'});return;}
+      const to=setTimeout(()=>{if(done)return;done=true;try{p.destroy();}catch(_){}rej({type:'timeout'});},12000);
+      p.on('open',()=>{if(done)return;done=true;clearTimeout(to);res(p);});
+      p.on('error',e=>{if(!done){done=true;clearTimeout(to);try{p.destroy();}catch(_){}rej(e||{});return;}if(this.peer===p)this.peerError(e||{});});
+      // lost the matchmaking server (not the friend): reconnect so a host stays joinable
+      p.on('disconnected',()=>{setTimeout(()=>{if(this.peer===p&&!p.destroyed&&p.disconnected){try{p.reconnect();}catch(_){}}},1000);});
+    });
+  },
+  peerError(e){
+    if(this.ui==='joining'){this.fail(e.type);return;}
+    if(this.conn&&this.conn.open)return;   // the match link is direct; a server hiccup does not matter
+    if((this.ui==='hosting'||this.ui==='creating')&&!['network','disconnected','socket-closed','socket-error','server-error'].includes(e.type))this.fail(e.type);
+  },
+  open(code){
+    this.leave();show('online');
+    if(code){this.join(code);return;}
+    this.ui='choose';this.err='';this.render();
+  },
+  async create(){
+    this.leave();const sid=this.sid;this.host=true;this.last='create';this.err='';this.ui='creating';this.render();
+    for(let i=0;i<5;i++){
+      const code=this.genCode();let p;
+      try{p=await this.makePeer(ROOM_PREFIX+code);}
+      catch(e){if(sid!==this.sid)return;if(e&&e.type==='unavailable-id')continue;this.fail(e&&e.type);return;}
+      if(sid!==this.sid){try{p.destroy();}catch(_){}return;}
+      this.peer=p;this.code=code;p.on('connection',c=>this.incoming(c));
+      this.ui='hosting';this.render();return;
+    }
+    if(sid===this.sid)this.fail('unavailable-id');
+  },
+  incoming(c){
+    if(this.conn||!this.host||(this.ui!=='hosting'&&this.ui!=='lost')){
+      c.on('open',()=>{try{c.send({t:'full'});}catch(_){}setTimeout(()=>{try{c.close();}catch(_){}},400);});return;}
+    this.attach(c);
+  },
+  async join(raw){
+    const code=this.clean(raw);
+    if(code.length!==5){this.leave();this.err='Enter the 5-character room code your friend sent you.';this.ui='choose';show('online');this.render();return;}
+    this.leave();const sid=this.sid;this.host=false;this.code=code;this.last='join';this.err='';this.ui='joining';this.render();
+    let p;try{p=await this.makePeer();}catch(e){if(sid===this.sid)this.fail(e&&e.type);return;}
+    if(sid!==this.sid){try{p.destroy();}catch(_){}return;}
+    this.peer=p;
+    let c;try{c=p.connect(ROOM_PREFIX+code,{reliable:true,serialization:'json'});}catch(e){this.fail('join-failed');return;}
+    this.attach(c);
+    this.joinTO=setTimeout(()=>{if(sid===this.sid&&this.ui==='joining')this.fail('join-timeout');},20000);
+  },
+  attach(c){
+    if(!c){this.fail('join-failed');return;}
+    this.conn=c;this.byeSeen=false;this.accepted=false;const sid=this.sid,mine=()=>sid===this.sid&&this.conn===c;
+    const gone=()=>{if(mine())this.lost(this.byeSeen?'left':'drop');};
+    c.on('open',()=>{if(!mine())return;this.lastRecv=performance.now();this.startHB();if(!this.host)this.send({t:'hello',v:NET_PROTO});
+      // a closed tab or a dead network shows up here before the heartbeat times out
+      const pc=c.peerConnection;if(pc&&pc.addEventListener)pc.addEventListener('connectionstatechange',()=>{if(pc.connectionState==='failed'||pc.connectionState==='closed')gone();});});
+    c.on('data',d=>{if(!mine()||!d||typeof d!=='object')return;this.lastRecv=performance.now();try{this.recv(d);}catch(e){console.error('net message',d.t,e);}});
+    c.on('close',gone);c.on('error',gone);
+  },
+  startHB(){this.stopHB();this.hb=setInterval(()=>{if(!this.conn)return;this.send({t:'ping',ts:performance.now()});if(performance.now()-this.lastRecv>8000)this.lost('drop');},1000);},
+  stopHB(){if(this.hb){clearInterval(this.hb);this.hb=null;}},
+  // the link to the friend ended
+  lost(why){
+    const c=this.conn;this.conn=null;this.stopHB();clearTimeout(this.joinTO);
+    try{c&&c.close();}catch(_){}
+    if(!this.accepted){
+      if(this.host&&(this.ui==='hosting'||this.ui==='lost'))return;   // a join that never got going: keep waiting
+      if(!this.host&&this.ui==='joining'){this.fail(why==='full'?'full':why==='version'?'version':'join-failed');return;}
+    }
+    this.sid++;this.accepted=false;   // stops any match work still in flight
+    this.endPlay();this.why=why;this.ui='lost';show('online');this.render();
+  },
+  fail(type){this.leave();this.err=this.errText(type);this.ui='error';show('online');this.render();},
+  // close everything; safe to call at any time
+  leave(){
+    this.sid++;clearTimeout(this.joinTO);this.stopHB();
+    const c=this.conn,p=this.peer;this.conn=null;this.peer=null;this.accepted=false;
+    if(c){try{if(c.open)c.send({t:'bye'});}catch(_){}setTimeout(()=>{try{c.close();}catch(_){}},250);}
+    if(p)setTimeout(()=>{try{p.destroy();}catch(_){}},c?350:0);
+    this.endPlay();
+  },
+  errText(type){
+    const site=ON_SITE?'':' Online play runs on the game’s own site, so open it there.';
+    return ({
+      'no-lib':'The online play library did not load. Check your internet connection and reload the page.'+site,
+      'browser-incompatible':'This browser cannot make direct connections. Try Chrome, Edge, Firefox or Safari.',
+      'peer-unavailable':`No room ${this.code} is open. Check the code, or ask your friend to create a new room.`,
+      'join-timeout':`Could not reach room ${this.code}. Your friend may have closed it, or a network is blocking direct connections. Try again, or switch one of you to Wi-Fi.`,
+      'join-failed':`Could not connect to room ${this.code}. Try again, or ask your friend to create a new room.`,
+      'full':'That room already has two players. Ask your friend for a new room.',
+      'version':'You and your friend are on different versions of the game. Both of you reload the page, then try again.',
+      'unavailable-id':'Could not create a room just now. Try again.',
+      'timeout':'The matchmaking server did not answer. Check your internet connection and try again.'+site
+    })[type]||('Could not reach the matchmaking server. Check your internet connection and try again.'+site);
+  },
+
+  /* ---- match flow ---- */
+  enterMatchMode(){G.mode='online';G.noAutoPause=true;enemy.netDriven=true;$('#foe-tag').textContent='Friend';},
+  endPlay(){
+    if(G.mode!=='online')return;
+    G.mode='bot';G.noAutoPause=false;KC.done=null;KC.stop();TM.phase='none';G.paused=false;$('#scr-pause').hidden=true;
+    laser.visible=laserDot.visible=false;this.foeAiming=false;this.aim=null;
+    if(document.pointerLockElement){lockLostPause=false;document.exitPointerLock();setTimeout(()=>lockLostPause=true,50);}
+    enemy.netDriven=false;$('#foe-tag').textContent='Rival';$('#load-leave').hidden=true;
+    placeMenuFighters();
+  },
+  recv(d){
+    switch(d.t){
+      case 'ping':this.send({t:'pong',ts:d.ts});break;
+      case 'pong':{const r=performance.now()-d.ts;if(r>=0&&r<10000)this.rtt=this.rtt?this.rtt*.7+r*.3:r;break;}
+      case 'bye':this.byeSeen=true;this.lost('left');break;
+      case 'full':this.byeSeen=true;this.lost('full');break;
+      case 'hello':if(this.host)this.onHello(d);break;
+      case 'welcome':if(!this.host)this.onWelcome(d);break;
+      case 'ready':if(this.host&&d.m===this.m){this.ready.them=true;this.maybeStart();}break;
+      case 'round':if(!this.host)this.onRound(d);break;
+      case 'over':if(!this.host)this.onOver(d);break;
+      case 'again':if(d.m===this.m&&this.ui==='result'){this.votes.them=true;this.renderVotes();if(this.host)this.maybeRematch();}break;
+      case 's':this.onState(d);break;
+      case 'shot':this.onShot(d);break;
+      case 'dmg':if(!this.host)this.onDmg(d);break;
+    }
+  },
+  onHello(d){
+    if(this.accepted)return;
+    if(d.v!==NET_PROTO){this.send({t:'welcome',v:NET_PROTO});const c=this.conn;setTimeout(()=>{if(this.conn===c&&!this.accepted)this.lost('version');},600);return;}
+    this.accepted=true;this.m=this.newId();this.ready={me:false,them:false};
+    this.send({t:'welcome',v:NET_PROTO,m:this.m,arena:G.arena,skin:G.skin});
+    this.prepare();
+  },
+  onWelcome(d){
+    if(this.accepted)return;clearTimeout(this.joinTO);
+    if(d.v!==NET_PROTO||!ARENAS[d.arena]||!SKINS[d.skin]){this.fail('version');return;}
+    this.accepted=true;this.m=d.m;this.ready={me:false,them:false};
+    G.arena=d.arena;G.skin=d.skin==='ghost'?'ranger':'ghost';   // you wear the other kit
+    this.prepare();
+  },
+  // both sides load the arena, then say so; the host starts once both are ready
+  async prepare(){
+    const sid=this.sid;this.enterMatchMode();this.ui='loading';
+    await prepareScene();
+    if(sid!==this.sid)return;
+    this.ready.me=true;this.send({t:'ready',m:this.m});
+    $('#load-step').textContent='Waiting for your friend to load';$('#load-bar').style.width='100%';
+    if(this.host)this.maybeStart();
+  },
+  maybeStart(){if(this.host&&this.ui==='loading'&&this.ready.me&&this.ready.them)this.beginMatch();},
+  beginMatch(){this.ui='match';this.votes={me:false,them:false};this.enterMatchMode();show('play');G.paused=false;startMatch();updateCtl();},
+  // called at the end of every startRound()
+  roundStarted(){
+    this.aim=null;this.aimInit=false;this.foeAiming=false;this.sendT=0;this.lastKey='';
+    if(this.on&&this.host)this.send({t:'round',m:this.m,r:TM.round,wins:TM.wins.slice()});
+  },
+  onRound(d){
+    if(d.r===1){   // a match starts: the first one, or a rematch you both asked for
+      const first=this.ui==='loading'&&this.ready.me&&d.m===this.m,again=this.ui==='result'&&this.votes.me&&d.m!==this.m;
+      if(!first&&!again)return;
+      this.m=d.m;this.ui='match';this.votes={me:false,them:false};this.enterMatchMode();
+      G.stats={shots:0,hits:0,heads:0,cover:0,taken:0};show('play');G.paused=false;
+    }else if(d.m!==this.m||this.ui!=='match')return;
+    TM.round=d.r;TM.wins=[d.wins[1],d.wins[0]];startRound();updateCtl();
+  },
+  onOver(d){if(d.m!==this.m||this.ui!=='match')return;KC.stop();TM.wins=[d.wins[1],d.wins[0]];TM.phase='over';showResult(TM.wins[0]>=2);},
+  resultShown(){
+    const on=this.on;
+    ['#r-rematch','#r-arena','#r-menu'].forEach(id=>$(id).hidden=on);
+    ['#r-again','#r-leave','#r-note'].forEach(id=>$(id).hidden=!on);
+    if(!on)return;
+    this.ui='result';this.votes={me:false,them:false};this.renderVotes();
+  },
+  renderVotes(){
+    const b=$('#r-again'),n=$('#r-note'),v=this.votes;
+    b.disabled=v.me;b.textContent=v.me?'Waiting for friend':'Play again';
+    n.classList.toggle('ready',v.them&&!v.me);
+    n.textContent=v.them?(v.me?'Starting':'Your friend wants a rematch. Press Play again.'):(v.me?'Your friend sees your rematch request.':'Same arena, new best of three, when you are both ready.');
+  },
+  again(){if(this.ui!=='result'||this.votes.me||!this.conn)return;this.votes.me=true;this.send({t:'again',m:this.m});this.renderVotes();if(this.host)this.maybeRematch();},
+  maybeRematch(){if(this.host&&this.ui==='result'&&this.votes.me&&this.votes.them){this.m=this.newId();this.beginMatch();}},
+
+  /* ---- in a round ---- */
+  live(d){return this.on&&this.ui==='match'&&d.m===this.m&&d.r===TM.round&&['intro','fight','roundEnd'].includes(TM.phase);},
+  update(dt){
+    if(!this.on||!this.conn||G.state!=='play'||this.ui!=='match')return;
+    const p=player,key=p.stance+(p.scoped?1:0)+(p.reloading?1:0);
+    this.sendT-=dt;
+    if(['intro','fight','roundEnd'].includes(TM.phase)&&(this.sendT<=0||key!==this.lastKey)){this.sendT=.05;this.lastKey=key;this.sendState();}
+    this.driveRemote(dt);
+  },
+  sendState(){
+    const p=player;let a=null;
+    if(p.stance!=='hide'&&!p.dead&&TM.phase==='fight'){
+      const o=camera.getWorldPosition(new V3()),d=camera.getWorldDirection(new V3()),h=castBullet(o,d,p,150);
+      a=mir(h?h.point:o.addScaledVector(d,60));}
+    this.send({t:'s',m:this.m,r:TM.round,s:p.stance,sc:p.scoped?1:0,rl:p.reloading?1:0,mg:p.mag,rs:p.reserve,a});
+  },
+  onState(d){
+    if(!this.live(d))return;const e=enemy;if(e.dead)return;
+    if(['hide','stand','peekL','peekR'].includes(d.s)&&d.s!==e.stance)e.setStance(d.s);
+    e.scoped=!!d.sc&&e.stance!=='hide';e.mag=d.mg|0;e.reserve=d.rs|0;
+    if(d.rl&&!e.reloading){e.reloading=true;e.reloadT=0;SND.reload();}else if(!d.rl&&e.reloading)e.reloading=false;
+    this.aim=Array.isArray(d.a)?unm(d.a):null;
+  },
+  // move the friend's rifle toward where their screen points; red laser while they are scoped
+  driveRemote(dt){
+    const e=enemy,up=TM.phase==='fight'&&!e.dead&&e.stance!=='hide'&&!!this.aim;
+    if(up){if(!this.aimInit){AI.aimPt.copy(this.aim);this.aimInit=true;}else AI.aimPt.lerp(this.aim,1-Math.exp(-18*dt));AI.trackAim();}
+    else this.aimInit=false;
+    const aiming=up&&e.scoped&&e.stanceT>.2;
+    if(aiming){AI.drawLaser();if(!this.foeAiming)SND.warn();}
+    else if(this.foeAiming)laser.visible=laserDot.visible=false;
+    this.foeAiming=aiming;
+  },
+  hitInfo(hit){
+    if(!hit)return null;const o=hit.object,n=hit.face?hit.face.normal.clone().transformDirection(o.matrixWorld):null;
+    const h={pt:mir(hit.point),n:n?mir(n):null};
+    if(o.userData.fighter){h.k='f';h.z=o.userData.zone;}
+    else if(o.userData.piece){h.k='p';h.i=world.pieces.indexOf(o.userData.piece);}
+    else{h.k='w';h.kind=o.userData.kind||'concrete';}
+    return h;
+  },
+  // our shot: the host also sends the friend's health after it
+  sendShot(from,to,dir,hit){this.send({t:'shot',m:this.m,r:TM.round,to:mir(to),d:mir(dir),h:this.hitInfo(hit),hp:this.host?enemy.health:null});},
+  onShot(d){
+    if(!this.live(d))return;
+    const e=enemy,from=e.muzzle(),to=unm(d.to),dir=unm(d.d).normalize();
+    e.mag=Math.max(0,e.mag-1);e.bolt=BOLT_T;e.recoil=1;
+    FX.muzzle(from,to.clone().sub(from).normalize());FX.tracer(from,to,0xffb3a0);SND.shot(true);
+    G.lastShot={from:from.clone(),to:to.clone()};
+    const h=d.h;if(!h||!Array.isArray(h.pt))return;
+    const fake={point:unm(h.pt),n:Array.isArray(h.n)?unm(h.n):null,face:null};
+    if(h.k==='f'){
+      fake.object=player.meshes.find(x=>x.userData.zone===h.z)||player.meshes[0];
+      if(this.host){
+        // the host decides: no damage once the round is decided or before it starts
+        const ok=TM.phase==='fight'&&!player.dead&&!e.dead;
+        applyHit(fake,e,dir,!ok);
+        if(ok)this.send({t:'dmg',m:this.m,r:TM.round,hp:player.health,z:h.z});
+      }else{applyHit(fake,e,dir,true);player.netHealth(d.hp,h.z,dir);}
+    }else if(h.k==='p'){const pc=world.pieces[world.mirror[h.i]];if(!pc||!pc.alive)return;fake.object=pc.mesh;applyHit(fake,e,dir,false);}
+    else{fake.object={userData:{kind:h.kind}};applyHit(fake,e,dir,false);}
+  },
+  onDmg(d){if(this.live(d))enemy.netHealth(d.hp,d.z);},
+
+  /* ---- lobby screen ---- */
+  back(){
+    if(this.ui==='loading')return;
+    if(this.ui==='choose'||this.ui==='lost'){this.leave();this.ui='choose';show('menu');return;}
+    this.leave();this.ui='choose';this.err='';this.render();
+  },
+  retry(){
+    if(this.ui==='lost'){
+      if(this.host&&this.peer&&!this.peer.destroyed){this.ui='hosting';this.render();return;}
+      if(this.host){this.create();return;}
+      this.join(this.code);return;}
+    if(this.ui==='error'){if(this.last==='join')this.join(this.code);else this.create();}
+  },
+  copy(){
+    const t=this.link(),i=$('#on-link'),b=$('#on-copy');
+    const ok=()=>{b.textContent='Copied';setTimeout(()=>{b.textContent='Copy link';},1600);};
+    const sel=()=>{try{i.focus();i.select();}catch(_){}};
+    try{navigator.clipboard.writeText(t).then(ok,sel);}catch(_){sel();}
+  },
+  share(){try{navigator.share({title:'Sniper Duel',text:`Join my Sniper Duel room ${this.code}`,url:this.link()}).catch(()=>{});}catch(_){}},
+  render(){
+    const u=this.ui,H=this.host,msg=$('#on-msg');
+    const title={choose:'Play with a friend',creating:'Creating room',hosting:'Invite your friend',joining:'Joining room',lost:'Match ended',error:'Could not connect'}[u]||'Play with a friend';
+    $('#on-title').textContent=title;
+    msg.textContent='';msg.classList.toggle('bad',u==='error'||(u==='choose'&&!!this.err));
+    if(u==='choose'){
+      if(this.err)msg.textContent=this.err;
+      else if(ON_SITE)msg.textContent='Create a room and send the link to your friend, or type the code they sent you.';
+      else{msg.append('Online play runs on the game’s own site. Open ');const a=document.createElement('a');a.href=SITE_URL;a.target='_blank';a.rel='noopener';a.textContent='the live game';msg.append(a,' and press Play with a friend there.');}
+    }else if(u==='hosting')msg.textContent='Send this link or code to your friend. The match starts as soon as they join.';
+    else if(u==='error')msg.textContent=this.err;
+    else if(u==='lost'){
+      const t={left:H?'Your friend left the match.':'The host left the match.',drop:'The connection to your friend dropped.',version:'Your friend is on a different version of the game. Both of you reload the page.',full:'That room already has two players.'}[this.why]||'The match ended.';
+      msg.textContent=t+(H?' This room stays open, so they can rejoin with the same link.':'');
+    }
+    $('#on-choose').hidden=u!=='choose';
+    $('#on-host').hidden=u!=='hosting';
+    const busy=u==='creating'||u==='joining'||u==='hosting';
+    $('#on-status').hidden=!busy;
+    $('#on-status-txt').textContent=u==='creating'?'Creating your room':u==='joining'?`Connecting to room ${this.code}`:'Waiting for your friend to join';
+    if(u==='hosting'){$('#on-code-big').textContent=this.code;$('#on-link').value=this.link();$('#on-share').hidden=!(navigator.share&&ON_SITE);}
+    if(u==='choose'){
+      const seg=$('#on-arena');seg.innerHTML='';
+      Object.entries(ARENAS).forEach(([k,a])=>{const b=document.createElement('button');b.type='button';b.textContent=a.name;b.setAttribute('aria-pressed',k===G.arena);b.onclick=()=>{SND.ui();G.arena=k;this.render();};seg.append(b);});
+    }
+    const retry=$('#on-retry');retry.hidden=!(u==='lost'||u==='error');
+    retry.textContent=u==='lost'?(H?'Wait for friend':'Rejoin'):'Try again';
+    $('#on-back').textContent=u==='choose'?'Back':u==='lost'?'Main menu':u==='error'?'Back':'Cancel';
+  }
+};
+$('#on-create').onclick=()=>{SND.init();SND.ui();NET.create();};
+$('#on-join').addEventListener('submit',e=>{e.preventDefault();SND.init();SND.ui();NET.join($('#on-code').value);});
+$('#on-code').addEventListener('input',e=>{const v=NET.clean(e.target.value);if(v!==e.target.value)e.target.value=v;});
+$('#on-copy').onclick=()=>NET.copy();
+$('#on-share').onclick=()=>NET.share();
+$('#on-back').onclick=()=>{SND.ui();NET.back();};
+$('#on-retry').onclick=()=>{SND.ui();NET.retry();};
+$('#load-leave').onclick=()=>{NET.leave();NET.ui='choose';show('menu');};
+$('#r-again').onclick=()=>{SND.ui();NET.again();};
+$('#r-leave').onclick=()=>{NET.leave();NET.ui='choose';show('menu');};
+addEventListener('pagehide',()=>{if(NET.conn)NET.send({t:'bye'});});
 
 /* ---------------- boot + loop ---------------- */
 // image texture via FileLoader so its download reports progress like the other files
@@ -1647,18 +2048,22 @@ async function openArena(key,label){
 }
 buildWorld(G.arena);
 player=new Fighter(true,G.skin);enemy=new Fighter(false,'ranger');fighters.push(player,enemy);
-AI.me=enemy;AI.foe=player;enemy.onHit=()=>AI.onHit();
+AI.me=enemy;AI.foe=player;enemy.onHit=()=>{if(!NET.on)AI.onHit();};
 $('#you-name').textContent=SKINS[player.skin].name;$('#foe-name').textContent=SKINS[enemy.skin].name;
 show('menu');
+// an invite link (?room=CODE) opens the online lobby and joins that room
+(()=>{let code=null;try{code=new URLSearchParams(location.search).get('room');}catch(_){}
+  if(code){try{history.replaceState(null,'',location.pathname+location.hash);}catch(_){}NET.open(code);}})();
 // boot: open the selected arena behind the loader, then fetch the other arenas quietly
 ASSETS.ready=openArena(G.arena,'Loading 3D arena').then(()=>{for(const k in ASSETS.arenas)loadArena(k);});
 let last=performance.now(),fpsN=0,fpsT=0;
 function tick(dt){
-  const live=!G.paused;
+  const live=!G.paused||NET.on;   // online, the pause menu is only an overlay: the duel keeps running
   if(live){
     const g=KC.on?dt*KC.scale():dt;   // slow motion while the kill cam runs
     if(G.state==='play')TM.update(g);
-    if(G.state==='play'&&!G.paused)AI.update(g);
+    if(G.state==='play'&&!G.paused&&!NET.on)AI.update(g);
+    if(NET.on)NET.update(dt);
     player.update(g);enemy.update(g);FX.update(g);BLOOD.update(g);KC.update(dt);
   }
   updateCamera(live?dt:0);updateHUD(dt);
@@ -1674,7 +2079,7 @@ function frame(now){
     else if(fps>57&&pixelRatio<MAX_PR){pixelRatio=Math.min(MAX_PR,pixelRatio+.1);renderer.setPixelRatio(pixelRatio);resize();}}
 }
 requestAnimationFrame(frame);
-window.__duel={step:(dt,n)=>{for(let i=0;i<n;i++)tick(dt);},G,TM,AI,player:()=>player,enemy:()=>enemy,world,camera,pShoot,pStance,pScope,deploy};
+window.__duel={step:(dt,n)=>{for(let i=0;i<n;i++)tick(dt);},G,TM,AI,player:()=>player,enemy:()=>enemy,world,camera,pShoot,pStance,pScope,deploy,NET,KC,applyHit};
 </script>
 </body>
 </html>
