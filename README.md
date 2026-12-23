@@ -2,7 +2,9 @@
 
 A sniper-only, real-time cover duel in 3D that runs in the browser. Hide, peek, scope and shoot whenever you dare across two compact arenas, best of three rounds.
 
-**Play:** open `index.html` in a browser, or use the GitHub Pages link once Pages is enabled for this repo.
+**Play:** https://ahmediftikhar02.github.io/Sniper-Duel-Game/ · **Android app:** [SniperDuel.apk](https://github.com/AhmedIftikhar02/Sniper-Duel-Game/releases/latest/download/SniperDuel.apk)
+
+> Working on the code with an AI assistant? Start with [CLAUDE.md](CLAUDE.md) (also linked from [AGENTS.md](AGENTS.md)).
 
 ## Gameplay
 - **No turns:** you and the rival can hide, peek and shoot at any moment. Each shot needs about a second to cycle the bolt, so every time you rise you are exposed.
