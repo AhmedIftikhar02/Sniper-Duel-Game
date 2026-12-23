@@ -47,6 +47,21 @@ jobs:
             echo "::error::Tag ${GITHUB_REF_NAME} does not match versionName $name (expected v$name)"; exit 1
           fi
 
+      - name: Check bundled libraries
+        # the app runs offline from these copies; a missing one leaves it stuck on the loading screen
+        run: |
+          V=android/app/src/main/assets/vendor
+          for f in three/build/three.min.js three/examples/js/loaders/GLTFLoader.js \
+                   three/examples/js/loaders/RGBELoader.js three/examples/js/loaders/DRACOLoader.js \
+                   three/examples/js/libs/draco/gltf/draco_decoder.wasm three/examples/js/libs/draco/gltf/draco_wasm_wrapper.js \
+                   three/examples/js/libs/draco/gltf/draco_decoder.js peerjs/peerjs.min.js fonts/fonts.css; do
+            [ -s "$V/$f" ] || { echo "::error::Missing $V/$f (is it ignored by a .gitignore?)"; exit 1; }
+          done
+          for f in index.html models/rooftop_arena.glb models/construction_arena.glb models/ghost.glb models/ranger.glb; do
+            [ -s "$f" ] || { echo "::error::Missing $f"; exit 1; }
+          done
+          echo "All bundled files present"
+
       - name: Restore signing key
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

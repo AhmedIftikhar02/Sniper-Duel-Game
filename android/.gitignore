@@ -1,7 +1,9 @@
-.gradle/
-build/
-app/build/
-local.properties
+# Gradle output only (anchored, so assets/vendor/three/build/ is kept)
+/.gradle/
+/build/
+/app/build/
+/local.properties
+# signing material never goes in the repo
 *.jks
 *.keystore
 signing.properties

@@ -95,6 +95,10 @@ after it. Putting it earlier crashed the whole page once.
 - If the release job fails at "Restore signing key", read the job annotation (public API:
   `/repos/.../check-runs/<job id>/annotations`): it says whether the secret is missing, is not valid
   base64 (it prints the length), or the password does not open the keystore.
+- v1.0 shipped without `three.min.js` (an unanchored `build/` in `android/.gitignore` hid
+  `assets/vendor/three/build/`), so the app stuck at 8% on the loader. Keep `.gitignore` patterns
+  anchored; the workflow's "Check bundled libraries" step now fails the build if a vendor file is missing.
+  Test release builds from a **fresh clone** of the pushed commit, not from a working copy.
 - A local `./gradlew assembleRelease` without the key builds an **unsigned** APK; use it only for testing
   (or `assembleDebug`), never publish it.
 
