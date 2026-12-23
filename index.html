@@ -1670,7 +1670,7 @@ function updateHUD(dt){
    Every match message carries the match id (m) and, inside a match, the round (r), so nothing that
    arrives late from an earlier round or match can touch the current one. The data channel is
    reliable and ordered, so the host's messages always arrive in the order it made its decisions. */
-const NET_PROTO=1,ROOM_PREFIX='sniperduel-v1-',SITE_URL='https://ahmediftikhar02.github.io/Sniper-Duel-Game/';
+const NET_PROTO=2,ROOM_PREFIX='sniperduel-v1-',SITE_URL='https://ahmediftikhar02.github.io/Sniper-Duel-Game/';
 const CODE_CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const ON_SITE=LOCAL_DEV||location.href.startsWith(SITE_URL);
 const r3=n=>Math.round(n*1000)/1000;
@@ -1791,7 +1791,7 @@ const NET={
   endPlay(){
     if(G.mode!=='online')return;
     G.mode='bot';G.noAutoPause=false;KC.done=null;KC.stop();TM.phase='none';G.paused=false;$('#scr-pause').hidden=true;
-    laser.visible=laserDot.visible=false;this.foeAiming=false;this.aim=null;
+    laser.visible=laserDot.visible=false;this.foeAiming=false;this.aim=null;this.ay=this.ap=null;
     if(document.pointerLockElement){lockLostPause=false;document.exitPointerLock();setTimeout(()=>lockLostPause=true,50);}
     enemy.netDriven=false;$('#foe-tag').textContent='Rival';$('#load-leave').hidden=true;
     placeMenuFighters();
@@ -1840,7 +1840,7 @@ const NET={
   beginMatch(){this.ui='match';this.votes={me:false,them:false};this.enterMatchMode();show('play');G.paused=false;startMatch();updateCtl();},
   // called at the end of every startRound()
   roundStarted(){
-    this.aim=null;this.aimInit=false;this.foeAiming=false;this.sendT=0;this.lastKey='';
+    this.aim=null;this.ay=this.ap=null;this.aimInit=false;this.foeAiming=false;this.sendT=0;this.lastKey='';
     if(this.on&&this.host)this.send({t:'round',m:this.m,r:TM.round,wins:TM.wins.slice()});
   },
   onRound(d){
@@ -1879,11 +1879,15 @@ const NET={
     this.driveRemote(dt);
   },
   sendState(){
-    const p=player;let a=null;
+    // send the aim itself (yaw relative to our own facing, and pitch): the arena is mirrored, so the
+    // friend's copy of us takes exactly the same pose. The point is only for their red laser, cast
+    // from our scope along that aim, never from the camera, which trails behind us while we rise.
+    const p=player;let a=null,ay=null,ap=null;
     if(p.stance!=='hide'&&!p.dead&&TM.phase==='fight'){
-      const o=camera.getWorldPosition(new V3()),d=camera.getWorldDirection(new V3()),h=castBullet(o,d,p,150);
+      ay=r3(normAng(p.aimYaw));ap=r3(p.aimPitch);
+      const o=p.eye(),d=aimDir(p),h=castBullet(o,d,p,150);
       a=mir(h?h.point:o.addScaledVector(d,60));}
-    this.send({t:'s',m:this.m,r:TM.round,s:p.stance,sc:p.scoped?1:0,rl:p.reloading?1:0,mg:p.mag,rs:p.reserve,a});
+    this.send({t:'s',m:this.m,r:TM.round,s:p.stance,sc:p.scoped?1:0,rl:p.reloading?1:0,mg:p.mag,rs:p.reserve,a,ay,ap});
   },
   onState(d){
     if(!this.live(d))return;const e=enemy;if(e.dead)return;
@@ -1891,11 +1895,16 @@ const NET={
     e.scoped=!!d.sc&&e.stance!=='hide';e.mag=d.mg|0;e.reserve=d.rs|0;
     if(d.rl&&!e.reloading){e.reloading=true;e.reloadT=0;SND.reload();}else if(!d.rl&&e.reloading)e.reloading=false;
     this.aim=Array.isArray(d.a)?unm(d.a):null;
+    this.ay=typeof d.ay==='number'?d.ay:null;this.ap=typeof d.ap==='number'?d.ap:null;
   },
   // move the friend's rifle toward where their screen points; red laser while they are scoped
   driveRemote(dt){
-    const e=enemy,up=TM.phase==='fight'&&!e.dead&&e.stance!=='hide'&&!!this.aim;
-    if(up){if(!this.aimInit){AI.aimPt.copy(this.aim);this.aimInit=true;}else AI.aimPt.lerp(this.aim,1-Math.exp(-18*dt));AI.trackAim();}
+    const e=enemy,up=TM.phase==='fight'&&!e.dead&&e.stance!=='hide'&&this.ay!==null;
+    if(up){
+      // body and rifle follow the friend's own aim angles (Fighter.update smooths them)
+      e.aimYaw=this.ay;e.aimPitch=this.ap;
+      const pt=this.aim||e.eye().addScaledVector(aimDir(e),60);
+      if(!this.aimInit){AI.aimPt.copy(pt);this.aimInit=true;}else AI.aimPt.lerp(pt,1-Math.exp(-18*dt));}
     else this.aimInit=false;
     const aiming=up&&e.scoped&&e.stanceT>.2;
     if(aiming){AI.drawLaser();if(!this.foeAiming)SND.warn();}
