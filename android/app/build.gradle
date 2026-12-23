@@ -1,0 +1,57 @@
+plugins { id 'com.android.application' }
+
+// Release signing: a keystore kept outside the repo. Either ~/.android/sniperduel/signing.properties
+// (storeFile, storePassword, keyAlias, keyPassword) or the same values in SD_* environment variables.
+def signing = new Properties()
+def signingFile = new File(System.getProperty('user.home'), '.android/sniperduel/signing.properties')
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+def sv = { String k -> System.getenv('SD_' + k.toUpperCase()) ?: signing.getProperty(k) }
+
+android {
+    namespace 'io.github.ahmediftikhar02.sniperduel'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'io.github.ahmediftikhar02.sniperduel'
+        minSdk 24
+        targetSdk 36
+        // keep in step with download/version.json, which tells installed apps an update exists
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            if (sv('storeFile')) {
+                storeFile file(sv('storeFile'))
+                storePassword sv('storePassword')
+                keyAlias sv('keyAlias')
+                keyPassword sv('keyPassword')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig sv('storeFile') ? signingConfigs.release : null
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // the game itself (index.html + models/) is copied from the repo root at build time
+    sourceSets { main { assets.srcDirs += layout.buildDirectory.dir('gameAssets').get().asFile } }
+    androidResources { noCompress += ['glb', 'jpg', 'hdr', 'wasm', 'woff2'] }
+}
+
+def copyGame = tasks.register('copyGame', Sync) {
+    from(rootProject.file('..')) { include 'index.html', 'models/**' }
+    into layout.buildDirectory.dir('gameAssets/game')
+}
+tasks.named('preBuild') { dependsOn copyGame }

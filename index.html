@@ -34,6 +34,7 @@ h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance}
   letter-spacing:.12em;text-transform:uppercase;font-size:15px;background:rgba(255,255,255,.06);border:1px solid var(--line);
   clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);transition:background .15s,transform .1s}
 .btn:hover{background:rgba(255,255,255,.12)}
+a.btn{color:inherit;text-decoration:none}
 .btn:active{transform:translateY(1px)}
 .btn.primary{background:var(--amber);color:#1a1104;border-color:transparent}
 .btn.primary:hover{background:var(--amber-hi)}
@@ -213,20 +214,25 @@ body.hud-edit [data-hud].sel{outline:2px solid var(--amber)}
 #hud-edit.off #he-layout .he-row{opacity:.4;pointer-events:none}
 #he-tabs{display:flex}#he-tabs button{flex:1;padding:7px 10px}
 #he-sens{display:flex;flex-direction:column;gap:8px}#he-layout{display:flex;flex-direction:column;gap:8px}
-#he-sens[hidden],#he-layout[hidden]{display:none}
+#he-sens[hidden],#he-layout[hidden],#he-gfx[hidden]{display:none}
+#he-gfx{display:flex;flex-direction:column;gap:8px}#he-gfx-seg button{flex:1}
 #he-sens .he-row{grid-template-columns:86px 1fr 42px}
 #pause-btn{position:absolute;top:calc(var(--top) + 64px);right:var(--gut-r);width:40px;height:40px;border-radius:4px;pointer-events:auto;display:flex;align-items:center;justify-content:center}
 body.desk .act{width:54px;height:54px}
 body.desk .act.big{width:72px;height:72px}
 body.desk #ctl-left{bottom:calc(var(--bot) + 64px)}
 body.touch #hint{display:none}
+body.touch .act .k{display:none}
+body.touch #keys-pause{display:none}
 body.touch #ammo{bottom:var(--bot)}
 #rotate{position:fixed;top:var(--top);left:50%;transform:translateX(-50%);z-index:40;font-size:13px;padding:6px 12px;background:rgba(0,0,0,.7);border-radius:3px;display:none;white-space:nowrap}
 @media (orientation:portrait) and (pointer:coarse){#rotate{display:block}}
 @media (max-height:480px){
   .hp-card{padding:5px 8px;gap:4px}.hp-bar{height:12px}#turn-pill{font-size:14px;padding:5px 12px}
-  .act{width:52px;height:52px}.act.big{width:76px;height:76px}#ctl-left{bottom:calc(var(--bot) + 48px)}
-  .logo h1{font-size:44px}.menu-col{gap:12px}.btn{min-height:40px}.cards{gap:8px}.card{padding:10px 12px}
+  .act{width:52px;height:52px}.act.big{width:76px;height:76px}#ctl-left{bottom:calc(var(--bot) + 64px)}
+  .logo h1{font-size:40px}.logo h1 br{display:none}.logo h1 span{margin-left:.25em}.logo p{display:none}.menu-col{gap:12px;max-width:600px}.btn{min-height:40px}
+  /* phones in landscape: menu buttons in two columns so the whole menu fits the short screen */
+  .menu-btns{display:grid;grid-template-columns:1fr 1fr;max-width:600px;gap:8px}.menu-btns .btn{font-size:13px;padding:0 16px;min-height:38px}#m-play{grid-column:1/-1}.cards{gap:8px}.card{padding:10px 12px}
 }
 @media (max-width:640px){.hp-card{width:38vw}#turn{width:40vw}#turn-pill{font-size:13px;letter-spacing:.1em;padding:5px 10px}#turn-sub{font-size:12px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.cards{grid-template-columns:1fr}}
 @media (max-width:900px){#hint{display:none}}
@@ -290,7 +296,8 @@ body.touch #ammo{bottom:var(--bot)}
       <button class="btn" id="m-chars">Operator</button>
       <button class="btn" id="m-arena">Arena &amp; difficulty</button>
       <button class="btn" id="m-help">Controls</button>
-      <button class="btn" id="m-hud">HUD &amp; sensitivity</button>
+      <a class="btn" id="m-app" hidden target="_blank" rel="noopener">Get the Android app <span class="k">APK</span></a>
+      <button class="btn" id="m-hud">Settings <span class="k">HUD · aim · graphics</span></button>
     </div>
     <div class="loadout" id="loadout"></div>
   </div>
@@ -392,8 +399,8 @@ body.touch #ammo{bottom:var(--bot)}
 
 <!-- HUD EDITOR -->
 <div id="hud-edit" class="panel off" hidden>
-  <div id="he-head"><span class="eyebrow">Edit HUD</span><span id="he-sel">Tap a control</span></div>
-  <div class="seg" id="he-tabs"><button type="button" data-tab="layout" aria-pressed="true">Layout</button><button type="button" data-tab="sens" aria-pressed="false">Sensitivity</button></div>
+  <div id="he-head"><span class="eyebrow">Settings</span><span id="he-sel">Tap a control</span></div>
+  <div class="seg" id="he-tabs"><button type="button" data-tab="layout" aria-pressed="true">Layout</button><button type="button" data-tab="sens" aria-pressed="false">Sensitivity</button><button type="button" data-tab="gfx" aria-pressed="false">Graphics</button></div>
   <div id="he-layout">
   <p class="note" style="margin:0;font-size:12px">Drag any control to move it. Drag this box by its title.</p>
   <label class="he-row">Size<input type="range" id="he-size" min="50" max="180" step="5" value="100"><output id="he-size-v">100%</output></label>
@@ -406,6 +413,11 @@ body.touch #ammo{bottom:var(--bot)}
   <label class="he-row">Scope<input type="range" id="he-ss" min="20" max="300" step="5" value="100"><output id="he-ss-v">100%</output></label>
   <label class="he-row">Quick scope<input type="range" id="he-sq" min="20" max="300" step="5" value="100"><output id="he-sq-v">100%</output></label>
   </div>
+  <div id="he-gfx" hidden>
+  <p class="note" style="margin:0;font-size:12px">Smooth: highest frame rate. Balanced: sharp and smooth. High: sharpest picture, smooth edges and finer shadows, for strong phones and computers.</p>
+  <div class="seg" id="he-gfx-seg"></div>
+  <p class="note" id="he-gfx-note" style="margin:0;font-size:12px"></p>
+  </div>
   <div class="row"><button class="btn" id="he-reset" type="button">Reset</button><button class="btn" id="he-cancel" type="button">Cancel</button><button class="btn primary" id="he-save" type="button">Save</button></div>
 </div>
 
@@ -414,7 +426,7 @@ body.touch #ammo{bottom:var(--bot)}
   <div class="box panel">
     <span class="eyebrow">Paused</span><h2>Hold position</h2>
     <div class="keys" id="keys-pause"></div>
-    <div class="row"><button class="btn primary" id="p-resume">Resume</button><button class="btn" id="p-restart">Restart match</button><button class="btn" id="p-sound">Sound: on</button><button class="btn" id="p-hud">HUD &amp; sensitivity</button><button class="btn" id="p-quit">Main menu</button></div>
+    <div class="row"><button class="btn primary" id="p-resume">Resume</button><button class="btn" id="p-restart">Restart match</button><button class="btn" id="p-sound">Sound: on</button><button class="btn" id="p-hud">Settings</button><button class="btn" id="p-quit">Main menu</button></div>
   </div>
 </section>
 
@@ -488,7 +500,10 @@ body.touch #ammo{bottom:var(--bot)}
 const MODELS_REV='a8174ed3a4e51684cdea3ae1c363ef40ef9aefbc';
 const MODELS_CDN='https://cdn.jsdelivr.net/gh/AhmedIftikhar02/Sniper-Duel-Game@'+MODELS_REV+'/models/';
 const LOCAL_DEV=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)||location.protocol==='file:';
-const ASSETS = { enabled:true, bases:LOCAL_DEV?['models/']:[MODELS_CDN,'models/'],
+// Android app (android/): the page, models and libraries are bundled inside the APK
+const IS_APP=location.hostname==='appassets.androidplatform.net';
+const APP=IS_APP&&window.AndroidApp?window.AndroidApp:null;
+const ASSETS = { enabled:true, bases:LOCAL_DEV||IS_APP?['models/']:[MODELS_CDN,'models/'],
   // per arena: Blender model, baked ambient occlusion (2nd UV set), image-based lighting.
   // Each arena loads only when it is first needed (boot, arena pick or deploy).
   arenas:{
@@ -535,13 +550,20 @@ const G={state:'menu',mode:'bot',skin:'ghost',arena:'rooftop',diff:'veteran',pau
 
 /* ---------------- renderer ---------------- */
 const canvas=$('#stage');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:!IS_TOUCH,powerPreference:'high-performance'});
+// Graphics quality (Settings > Graphics). pr: highest render scale, min: the adaptive scaler never goes
+// below it (keeps the picture sharp), aa: multisampled edges (fixed when the WebGL context is made).
+const GFX_LEVELS={smooth:{label:'Smooth',aa:false,pr:1,min:.75,shadow:1024},balanced:{label:'Balanced',aa:false,pr:1.5,min:1,shadow:1024},high:{label:'High',aa:true,pr:2,min:1.25,shadow:2048}};
+const GFX_DEFAULT=IS_TOUCH?'balanced':'high';
+let GFX=GFX_DEFAULT;try{const g=localStorage.getItem('sniperduel-gfx');if(GFX_LEVELS[g])GFX=g;}catch(_){}
+const GQ=()=>GFX_LEVELS[GFX];
+const renderer=new THREE.WebGLRenderer({canvas,antialias:GQ().aa,powerPreference:'high-performance'});
+const GFX_AA=GQ().aa;
 renderer.outputEncoding=THREE.sRGBEncoding;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.05;
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-const MAX_PR=Math.min(devicePixelRatio||1, IS_TOUCH?1.5:2);
+let MAX_PR=Math.min(devicePixelRatio||1,GQ().pr);
 let pixelRatio=MAX_PR; renderer.setPixelRatio(pixelRatio);
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(50,1,.05,900);
@@ -836,7 +858,7 @@ function makeSky(top,hor,bot,sunC,sunDir){
 function setupLights(g,o){
   const hemi=new THREE.HemisphereLight(o.sky,o.ground,o.hemiI);g.add(hemi);
   const sun=new THREE.DirectionalLight(o.sun,o.sunI);sun.position.copy(o.sunPos);sun.target.position.set(0,0,0);g.add(sun);g.add(sun.target);
-  sun.castShadow=true;const s=sun.shadow;s.mapSize.set(IS_TOUCH?1024:2048,IS_TOUCH?1024:2048);s.camera.left=-16;s.camera.right=16;s.camera.top=22;s.camera.bottom=-22;s.camera.near=1;s.camera.far=90;s.bias=-.0004;s.normalBias=.02;
+  sun.castShadow=true;const s=sun.shadow;s.mapSize.set(GQ().shadow,GQ().shadow);s.camera.left=-16;s.camera.right=16;s.camera.top=22;s.camera.bottom=-22;s.camera.near=1;s.camera.far=90;s.bias=-.0004;s.normalBias=.02;
   const fill=new THREE.DirectionalLight(o.fill,o.fillI);fill.position.set(-o.sunPos.x,8,-o.sunPos.z);g.add(fill);
   world.sun=sun;
 }
@@ -1619,6 +1641,13 @@ $('#pause-btn').addEventListener('pointerdown',e=>{e.stopPropagation();setPause(
 addEventListener('blur',()=>{if(G.state==='play'&&!G.paused&&!G.noAutoPause)setPause(true);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.state==='play'&&!G.paused&&!G.noAutoPause)setPause(true);});
 
+// switch graphics live (render scale and shadow size); multisampling waits for the next start
+function setGfx(level){
+  if(!GFX_LEVELS[level])return;GFX=level;const q=GQ();
+  MAX_PR=Math.min(devicePixelRatio||1,q.pr);pixelRatio=MAX_PR;renderer.setPixelRatio(pixelRatio);resize();
+  scene.traverse(o=>{if(o.isDirectionalLight&&o.castShadow){o.shadow.mapSize.set(q.shadow,q.shadow);if(o.shadow.map){o.shadow.map.dispose();o.shadow.map=null;}}});
+}
+
 /* ---------------- editable HUD ----------------
    Each [data-hud] element keeps its default place in the layout; the editor stores an offset in vw/vh
    (so a layout survives rotation and other screen sizes), a size and an opacity. Saved per device. */
@@ -1633,7 +1662,7 @@ const HUDL={
   },
   item(k){return this.data[k]||(this.data[k]={x:0,y:0,s:1,o:1});},
   open(from){
-    if(this.on)return;SND.init();this.on=true;this.from=from;this.backup=JSON.stringify({items:this.data,qs:this.qs,sens:this.sens});
+    if(this.on)return;SND.init();this.on=true;this.from=from;this.backup=JSON.stringify({items:this.data,qs:this.qs,sens:this.sens,gfx:GFX});
     screens.forEach(k=>$('#scr-'+k).hidden=true);
     if(from==='menu')G.state='hudedit';
     $('#hud').hidden=false;document.body.classList.add('hud-edit');$('#hud-edit').hidden=false;
@@ -1641,11 +1670,15 @@ const HUDL={
   },
   close(save){
     if(!this.on)return;
-    if(save)this.store();else{const b=JSON.parse(this.backup);this.data=b.items;this.qs=b.qs;this.sens=b.sens;}
+    const b=JSON.parse(this.backup);let restart=false;
+    if(save){this.store();try{localStorage.setItem('sniperduel-gfx',GFX);}catch(_){}restart=GQ().aa!==GFX_AA;}
+    else{this.data=b.items;this.qs=b.qs;this.sens=b.sens;if(b.gfx!==GFX)setGfx(b.gfx);}
+    // smooth edges are set when the game starts: from the menu restart now, in a match on the next start
+    if(restart&&this.from==='menu'){location.reload();return;}
     this.apply();this.on=false;this.drag=null;this.select(null);
     document.body.classList.remove('hud-edit');$('#hud-edit').hidden=true;
     if(this.from==='pause'){$('#scr-pause').hidden=false;}else show('menu');
-    toast(save?'HUD saved':'Changes discarded');
+    toast(save?(restart?'Saved · edges update on next start':'Settings saved'):'Changes discarded');
   },
   select(el){
     this.els().forEach(x=>x.classList.toggle('sel',x===el));this.sel=el?el.dataset.hud:null;
@@ -1654,9 +1687,15 @@ const HUDL={
     const v=el?this.item(this.sel):{s:1,o:1};
     $('#he-size').value=Math.round(v.s*100);$('#he-op').value=Math.round(v.o*100);this.labels();
   },
-  tab(t){this.curTab=t;$('#he-layout').hidden=t!=='layout';$('#he-sens').hidden=t!=='sens';
+  tab(t){this.curTab=t;$('#he-layout').hidden=t!=='layout';$('#he-sens').hidden=t!=='sens';$('#he-gfx').hidden=t!=='gfx';if(t==='gfx')this.showGfx();
     document.querySelectorAll('#he-tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));},
   showSens(){[['sn','n'],['ss','s'],['sq','q']].forEach(([id,k])=>{const v=Math.round(this.sens[k]*100);$('#he-'+id).value=v;$('#he-'+id+'-v').textContent=v+'%';});},
+  showGfx(){
+    const seg=$('#he-gfx-seg');seg.innerHTML='';
+    Object.entries(GFX_LEVELS).forEach(([k,v])=>{const b=document.createElement('button');b.type='button';b.textContent=v.label;b.setAttribute('aria-pressed',k===GFX);
+      b.onclick=()=>{SND.ui();setGfx(k);this.showGfx();};seg.append(b);});
+    $('#he-gfx-note').textContent=GQ().aa!==GFX_AA?'Edge smoothing changes when you save from the main menu (the game restarts), or on your next start.':'';
+  },
   labels(){$('#he-size-v').textContent=$('#he-size').value+'%';$('#he-op-v').textContent=$('#he-op').value+'%';},
   // keep a moved control on screen
   keepIn(el){
@@ -1686,7 +1725,7 @@ $('#he-op').addEventListener('input',()=>{if(!HUDL.sel)return;HUDL.item(HUDL.sel
 $('#he-qs').addEventListener('change',()=>{HUDL.qs=$('#he-qs').checked;HUDL.apply();});
 document.querySelectorAll('#he-tabs button').forEach(b=>b.onclick=()=>{SND.ui();HUDL.tab(b.dataset.tab);});
 [['sn','n'],['ss','s'],['sq','q']].forEach(([id,k])=>$('#he-'+id).addEventListener('input',()=>{HUDL.sens[k]=$('#he-'+id).value/100;HUDL.showSens();}));
-$('#he-reset').onclick=()=>{if(HUDL.curTab==='sens'){HUDL.sens={n:1,s:1,q:1};HUDL.showSens();return;}HUDL.data={};HUDL.qs=IS_TOUCH;$('#he-qs').checked=HUDL.qs;HUDL.apply();HUDL.select(null);const b=$('#hud-edit');b.style.left=b.style.top='';};
+$('#he-reset').onclick=()=>{if(HUDL.curTab==='sens'){HUDL.sens={n:1,s:1,q:1};HUDL.showSens();return;}if(HUDL.curTab==='gfx'){setGfx(GFX_DEFAULT);HUDL.showGfx();return;}HUDL.data={};HUDL.qs=IS_TOUCH;$('#he-qs').checked=HUDL.qs;HUDL.apply();HUDL.select(null);const b=$('#hud-edit');b.style.left=b.style.top='';};
 $('#he-cancel').onclick=()=>HUDL.close(false);
 $('#he-save').onclick=()=>HUDL.close(true);
 $('#m-hud').onclick=()=>HUDL.open('menu');
@@ -1817,7 +1856,7 @@ function updateHUD(dt){
    reliable and ordered, so the host's messages always arrive in the order it made its decisions. */
 const NET_PROTO=2,ROOM_PREFIX='sniperduel-v1-',SITE_URL='https://ahmediftikhar02.github.io/Sniper-Duel-Game/';
 const CODE_CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const ON_SITE=LOCAL_DEV||location.href.startsWith(SITE_URL);
+const ON_SITE=LOCAL_DEV||IS_APP||location.href.startsWith(SITE_URL);
 const r3=n=>Math.round(n*1000)/1000;
 const mir=v=>[r3(-v.x),r3(v.y),r3(-v.z)];
 const unm=a=>new V3(-a[0],a[1],-a[2]);
@@ -2104,9 +2143,10 @@ const NET={
     const t=this.link(),i=$('#on-link'),b=$('#on-copy');
     const ok=()=>{b.textContent='Copied';setTimeout(()=>{b.textContent='Copy link';},1600);};
     const sel=()=>{try{i.focus();i.select();}catch(_){}};
+    if(APP){try{APP.copy(t);ok();return;}catch(_){}}
     try{navigator.clipboard.writeText(t).then(ok,sel);}catch(_){sel();}
   },
-  share(){try{navigator.share({title:'Sniper Duel',text:`Join my Sniper Duel room ${this.code}`,url:this.link()}).catch(()=>{});}catch(_){}},
+  share(){if(APP){try{APP.share(`Join my Sniper Duel room ${this.code}: ${this.link()}`);}catch(_){}return;}try{navigator.share({title:'Sniper Duel',text:`Join my Sniper Duel room ${this.code}`,url:this.link()}).catch(()=>{});}catch(_){}},
   render(){
     const u=this.ui,H=this.host,msg=$('#on-msg');
     const title={choose:'Play with a friend',creating:'Creating room',hosting:'Invite your friend',joining:'Joining room',lost:'Match ended',error:'Could not connect'}[u]||'Play with a friend';
@@ -2127,7 +2167,7 @@ const NET={
     const busy=u==='creating'||u==='joining'||u==='hosting';
     $('#on-status').hidden=!busy;
     $('#on-status-txt').textContent=u==='creating'?'Creating your room':u==='joining'?`Connecting to room ${this.code}`:'Waiting for your friend to join';
-    if(u==='hosting'){$('#on-code-big').textContent=this.code;$('#on-link').value=this.link();$('#on-share').hidden=!(navigator.share&&ON_SITE);}
+    if(u==='hosting'){$('#on-code-big').textContent=this.code;$('#on-link').value=this.link();$('#on-share').hidden=!(APP||navigator.share&&ON_SITE);}
     if(u==='choose'){
       const seg=$('#on-arena');seg.innerHTML='';
       Object.entries(ARENAS).forEach(([k,a])=>{const b=document.createElement('button');b.type='button';b.textContent=a.name;b.setAttribute('aria-pressed',k===G.arena);b.onclick=()=>{SND.ui();G.arena=k;this.render();};seg.append(b);});
@@ -2202,6 +2242,31 @@ async function openArena(key,label){
 }
 buildWorld(G.arena);
 player=new Fighter(true,G.skin);enemy=new Fighter(false,'ranger');fighters.push(player,enemy);
+/* ---------------- Android app ----------------
+   The website offers the APK to Android visitors; inside the app the same button appears when a
+   newer APK is published (download/version.json). The phone's back button pauses, closes a screen
+   or, on the main menu, leaves the app. */
+const APK_URL=SITE_URL+'download/SniperDuel.apk';
+(()=>{
+  const b=$('#m-app');
+  if(APP){
+    const mine=+(APP.versionCode&&APP.versionCode())||0;
+    fetch(SITE_URL+'download/version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>{
+      if(!v||!(v.code>mine))return;
+      b.hidden=false;b.innerHTML='';b.append('Update the app ');const k=document.createElement('span');k.className='k';k.textContent='v'+(v.name||v.code);b.append(k);
+      b.removeAttribute('href');b.onclick=e=>{e.preventDefault();try{APP.openUrl(APK_URL);}catch(_){}};
+    }).catch(()=>{});
+  }else if(/Android/i.test(navigator.userAgent)){b.href=APK_URL;b.hidden=false;}
+})();
+window.__appBack=()=>{
+  if(HUDL.on){HUDL.close(false);return 'ok';}
+  if(G.state==='play'){setPause(!G.paused);return 'ok';}
+  if(G.state==='online'){NET.back();return 'ok';}
+  if(['chars','arenas','help'].includes(G.state)){show('menu');return 'ok';}
+  if(G.state==='result'){$('#r-menu').click();return 'ok';}
+  return G.state==='menu'?'exit':'ok';
+};
+
 AI.me=enemy;AI.foe=player;enemy.onHit=()=>{if(!NET.on)AI.onHit();};
 $('#you-name').textContent=SKINS[player.skin].name;$('#foe-name').textContent=SKINS[enemy.skin].name;
 show('menu');
@@ -2230,7 +2295,7 @@ function frame(now){
   renderer.render(scene,camera);
   // adaptive resolution
   fpsT+=dt;fpsN++;if(fpsT>2){const fps=fpsN/fpsT;fpsT=0;fpsN=0;
-    if(fps<40&&pixelRatio>.8){pixelRatio=Math.max(.8,pixelRatio-.2);renderer.setPixelRatio(pixelRatio);resize();}
+    const floor=Math.min(GQ().min,MAX_PR);if(fps<40&&pixelRatio>floor+.01){pixelRatio=Math.max(floor,pixelRatio-.2);renderer.setPixelRatio(pixelRatio);resize();}
     else if(fps>57&&pixelRatio<MAX_PR){pixelRatio=Math.min(MAX_PR,pixelRatio+.1);renderer.setPixelRatio(pixelRatio);resize();}}
 }
 requestAnimationFrame(frame);

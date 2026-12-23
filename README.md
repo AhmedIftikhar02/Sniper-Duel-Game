@@ -15,6 +15,25 @@ A sniper-only, real-time cover duel in 3D that runs in the browser. Hide, peek, 
 - Rival AI that varies its tactics (quick shot, patient wait, fake peek, cover breaking, holding an angle on your cover), counter-attacks when you stay exposed, ducks when your scope finds it first, and adapts to how you play.
 - Three levels, all meant to be a fight: **Easy** (slower aim, wider misses), **Medium** (fast, accurate, punishes campers), **Hard** (half-second shots, frequent headshots, dodges your scope).
 
+## Android app
+**Download:** [SniperDuel.apk](https://ahmediftikhar02.github.io/Sniper-Duel-Game/download/SniperDuel.apk) (about 8 MB). Also on GitHub: [download/SniperDuel.apk](https://github.com/AhmedIftikhar02/Sniper-Duel-Game/raw/main/download/SniperDuel.apk). Android visitors of the website see a **Get the Android app** button on the menu.
+
+Open the file on the phone and allow installing from this source when Android asks. The game, its models and libraries are inside the APK, so it opens fast and plays offline; only Play with a friend needs internet. It runs full screen in landscape, keeps the screen on, and the phone's back button pauses or closes a screen. When a newer APK is published, the app shows **Update the app** on its menu.
+
+Settings > **Graphics**: **Smooth** (highest frame rate), **Balanced** (default on phones: sharp, and the picture never drops below full resolution), **High** (sharpest, smooth edges and finer shadows, default on computers).
+
+### Building the APK
+The app (`android/`) is a small native WebView (no extra libraries) that serves `index.html` and `models/` from its assets, and maps the CDN addresses the page uses (three.js, the Draco decoder, PeerJS, Google Fonts) to copies in `android/app/src/main/assets/vendor/`.
+
+```bash
+cd android
+./gradlew assembleRelease
+cp app/build/outputs/apk/release/app-release.apk ../download/SniperDuel.apk
+```
+Needs JDK 17 or 21 and the Android SDK (`android/local.properties` with `sdk.dir=...`, or `ANDROID_HOME`). Release signing reads `~/.android/sniperduel/signing.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) or the same values from `SD_STOREFILE`, `SD_STOREPASSWORD`, `SD_KEYALIAS`, `SD_KEYPASSWORD`. Keep that keystore safe: an update only installs over the app if it is signed with the same key.
+
+For a new version: raise `versionCode` and `versionName` in `android/app/build.gradle`, build, copy the APK, and set the same numbers in `download/version.json`.
+
 ## Play with a friend (online 1v1)
 1. Press **Play with a friend**, pick the arena and press **Create room**.
 2. Send the invite link (or the 5-letter code) to your friend. Opening the link joins the room; they can also type the code.
