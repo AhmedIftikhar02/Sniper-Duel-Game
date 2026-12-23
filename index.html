@@ -213,7 +213,11 @@ body.hud-edit [data-hud].sel{outline:2px solid var(--amber)}
 .he-qs input{accent-color:var(--amber);width:18px;height:18px}
 #hud-edit .row{display:flex;gap:8px;flex-wrap:wrap}
 #hud-edit .btn{min-height:36px;padding:0 14px;font-size:12px;flex:1}
-#hud-edit.off .he-row{opacity:.4;pointer-events:none}
+#hud-edit.off #he-layout .he-row{opacity:.4;pointer-events:none}
+#he-tabs{display:flex}#he-tabs button{flex:1;padding:7px 10px}
+#he-sens{display:flex;flex-direction:column;gap:8px}#he-layout{display:flex;flex-direction:column;gap:8px}
+#he-sens[hidden],#he-layout[hidden]{display:none}
+#he-sens .he-row{grid-template-columns:86px 1fr 42px}
 #pause-btn{position:absolute;top:calc(var(--top) + 64px);right:var(--gut-r);width:40px;height:40px;border-radius:4px;pointer-events:auto;display:flex;align-items:center;justify-content:center}
 body.desk .act{width:54px;height:54px}
 body.desk .act.big{width:72px;height:72px}
@@ -289,7 +293,7 @@ body.touch #ammo{bottom:var(--bot)}
       <button class="btn" id="m-chars">Operator</button>
       <button class="btn" id="m-arena">Arena &amp; difficulty</button>
       <button class="btn" id="m-help">Controls</button>
-      <button class="btn" id="m-hud">Customize HUD</button>
+      <button class="btn" id="m-hud">HUD &amp; sensitivity</button>
     </div>
     <div class="loadout" id="loadout"></div>
   </div>
@@ -393,10 +397,19 @@ body.touch #ammo{bottom:var(--bot)}
 <!-- HUD EDITOR -->
 <div id="hud-edit" class="panel off" hidden>
   <div id="he-head"><span class="eyebrow">Edit HUD</span><span id="he-sel">Tap a control</span></div>
+  <div class="seg" id="he-tabs"><button type="button" data-tab="layout" aria-pressed="true">Layout</button><button type="button" data-tab="sens" aria-pressed="false">Sensitivity</button></div>
+  <div id="he-layout">
   <p class="note" style="margin:0;font-size:12px">Drag any control to move it. Drag this box by its title.</p>
   <label class="he-row">Size<input type="range" id="he-size" min="50" max="180" step="5" value="100"><output id="he-size-v">100%</output></label>
   <label class="he-row">Opacity<input type="range" id="he-op" min="10" max="100" step="5" value="100"><output id="he-op-v">100%</output></label>
   <label class="he-qs"><input type="checkbox" id="he-qs"> Quick scope: hold the right side of the screen to scope, release to shoot</label>
+  </div>
+  <div id="he-sens" hidden>
+  <p class="note" style="margin:0;font-size:12px">How fast the aim moves for your finger or mouse. Saved on this device.</p>
+  <label class="he-row">Normal<input type="range" id="he-sn" min="20" max="300" step="5" value="100"><output id="he-sn-v">100%</output></label>
+  <label class="he-row">Scope<input type="range" id="he-ss" min="20" max="300" step="5" value="100"><output id="he-ss-v">100%</output></label>
+  <label class="he-row">Quick scope<input type="range" id="he-sq" min="20" max="300" step="5" value="100"><output id="he-sq-v">100%</output></label>
+  </div>
   <div class="row"><button class="btn" id="he-reset" type="button">Reset</button><button class="btn" id="he-cancel" type="button">Cancel</button><button class="btn primary" id="he-save" type="button">Save</button></div>
 </div>
 
@@ -405,7 +418,7 @@ body.touch #ammo{bottom:var(--bot)}
   <div class="box panel">
     <span class="eyebrow">Paused</span><h2>Hold position</h2>
     <div class="keys" id="keys-pause"></div>
-    <div class="row"><button class="btn primary" id="p-resume">Resume</button><button class="btn" id="p-restart">Restart match</button><button class="btn" id="p-sound">Sound: on</button><button class="btn" id="p-hud">Edit HUD</button><button class="btn" id="p-quit">Main menu</button></div>
+    <div class="row"><button class="btn primary" id="p-resume">Resume</button><button class="btn" id="p-restart">Restart match</button><button class="btn" id="p-sound">Sound: on</button><button class="btn" id="p-hud">HUD &amp; sensitivity</button><button class="btn" id="p-quit">Main menu</button></div>
   </div>
 </section>
 
@@ -1545,8 +1558,11 @@ function updateCamera(dt){
 }
 
 /* ---------------- input ---------------- */
-function aimDelta(dx,dy,sens){
-  if(!canAct()||player.stance==='hide')return;const k=sens*(camera.fov/45);
+// src 'qs' = the finger holding a quick scope; otherwise scoped or normal sensitivity from the settings
+function aimDelta(dx,dy,sens,src){
+  if(!canAct()||player.stance==='hide')return;
+  const S=HUDL.sens,mul=src==='qs'?S.q:player.scoped?S.s:S.n;
+  const k=sens*mul*(camera.fov/45);
   player.aimYaw=clamp(player.aimYaw-dx*k,-.5,.5);player.aimPitch=clamp(player.aimPitch-dy*k,-.25,.25);
 }
 addEventListener('mousemove',e=>{if(G.state!=='play'||IS_TOUCH)return;if(document.pointerLockElement===canvas||e.buttons===0)aimDelta(e.movementX||0,e.movementY||0,.0024);});
@@ -1564,7 +1580,7 @@ canvas.addEventListener('pointerdown',e=>{
 let touchAim=null,qsTouch=null,qsFire=0;
 canvas.addEventListener('pointermove',e=>{
   const t=touchAim&&e.pointerId===touchAim.id?touchAim:qsTouch&&e.pointerId===qsTouch.id?qsTouch:null;
-  if(t){aimDelta(e.clientX-t.x,e.clientY-t.y,.0042);t.x=e.clientX;t.y=e.clientY;}});
+  if(t){aimDelta(e.clientX-t.x,e.clientY-t.y,.0042,t===qsTouch?'qs':'');t.x=e.clientX;t.y=e.clientY;}});
 ['pointerup','pointercancel'].forEach(t=>canvas.addEventListener(t,e=>{
   if(touchAim&&e.pointerId===touchAim.id)touchAim=null;
   if(qsTouch&&e.pointerId===qsTouch.id){qsTouch=null;
@@ -1603,10 +1619,10 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.state===
    Each [data-hud] element keeps its default place in the layout; the editor stores an offset in vw/vh
    (so a layout survives rotation and other screen sizes), a size and an opacity. Saved per device. */
 const HUDL={
-  data:{},qs:IS_TOUCH,on:false,sel:null,drag:null,from:'menu',backup:null,
+  data:{},qs:IS_TOUCH,sens:{n:1,s:1,q:1},on:false,sel:null,drag:null,from:'menu',backup:null,
   els(){return [...document.querySelectorAll('[data-hud]')];},
-  load(){try{const j=JSON.parse(localStorage.getItem('sniperduel-hud')||'null');if(j&&typeof j==='object'){this.data=j.items&&typeof j.items==='object'?j.items:{};if(typeof j.qs==='boolean')this.qs=j.qs;}}catch(_){}this.apply();},
-  store(){try{localStorage.setItem('sniperduel-hud',JSON.stringify({items:this.data,qs:this.qs}));}catch(_){}},
+  load(){try{const j=JSON.parse(localStorage.getItem('sniperduel-hud')||'null');if(j&&typeof j==='object'){this.data=j.items&&typeof j.items==='object'?j.items:{};if(typeof j.qs==='boolean')this.qs=j.qs;if(j.sens&&typeof j.sens==='object')for(const k of ['n','s','q']){const v=+j.sens[k];if(v>=.2&&v<=3)this.sens[k]=v;}}}catch(_){}this.apply();},
+  store(){try{localStorage.setItem('sniperduel-hud',JSON.stringify({items:this.data,qs:this.qs,sens:this.sens}));}catch(_){}},
   apply(){
     this.els().forEach(el=>{const v=this.data[el.dataset.hud]||{};const st=el.style;
       st.setProperty('--hx',v.x||0);st.setProperty('--hy',v.y||0);st.setProperty('--hs',v.s||1);st.setProperty('--ho',v.o===undefined?1:v.o);});
@@ -1614,15 +1630,15 @@ const HUDL={
   },
   item(k){return this.data[k]||(this.data[k]={x:0,y:0,s:1,o:1});},
   open(from){
-    if(this.on)return;SND.init();this.on=true;this.from=from;this.backup=JSON.stringify({items:this.data,qs:this.qs});
+    if(this.on)return;SND.init();this.on=true;this.from=from;this.backup=JSON.stringify({items:this.data,qs:this.qs,sens:this.sens});
     screens.forEach(k=>$('#scr-'+k).hidden=true);
     if(from==='menu')G.state='hudedit';
     $('#hud').hidden=false;document.body.classList.add('hud-edit');$('#hud-edit').hidden=false;
-    $('#he-qs').checked=this.qs;this.select(null);
+    $('#he-qs').checked=this.qs;this.showSens();this.tab('layout');this.select(null);
   },
   close(save){
     if(!this.on)return;
-    if(save)this.store();else{const b=JSON.parse(this.backup);this.data=b.items;this.qs=b.qs;}
+    if(save)this.store();else{const b=JSON.parse(this.backup);this.data=b.items;this.qs=b.qs;this.sens=b.sens;}
     this.apply();this.on=false;this.drag=null;this.select(null);
     document.body.classList.remove('hud-edit');$('#hud-edit').hidden=true;
     if(this.from==='pause'){$('#scr-pause').hidden=false;}else show('menu');
@@ -1635,6 +1651,9 @@ const HUDL={
     const v=el?this.item(this.sel):{s:1,o:1};
     $('#he-size').value=Math.round(v.s*100);$('#he-op').value=Math.round(v.o*100);this.labels();
   },
+  tab(t){this.curTab=t;$('#he-layout').hidden=t!=='layout';$('#he-sens').hidden=t!=='sens';
+    document.querySelectorAll('#he-tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));},
+  showSens(){[['sn','n'],['ss','s'],['sq','q']].forEach(([id,k])=>{const v=Math.round(this.sens[k]*100);$('#he-'+id).value=v;$('#he-'+id+'-v').textContent=v+'%';});},
   labels(){$('#he-size-v').textContent=$('#he-size').value+'%';$('#he-op-v').textContent=$('#he-op').value+'%';},
   // keep a moved control on screen
   keepIn(el){
@@ -1662,7 +1681,9 @@ $('#he-size').addEventListener('input',()=>{if(!HUDL.sel)return;HUDL.item(HUDL.s
 $('#he-size').addEventListener('change',()=>{const el=document.querySelector('[data-hud].sel');if(el)HUDL.keepIn(el);});
 $('#he-op').addEventListener('input',()=>{if(!HUDL.sel)return;HUDL.item(HUDL.sel).o=$('#he-op').value/100;HUDL.labels();HUDL.apply();});
 $('#he-qs').addEventListener('change',()=>{HUDL.qs=$('#he-qs').checked;HUDL.apply();});
-$('#he-reset').onclick=()=>{HUDL.data={};HUDL.qs=IS_TOUCH;$('#he-qs').checked=HUDL.qs;HUDL.apply();HUDL.select(null);const b=$('#hud-edit');b.style.left=b.style.top='';};
+document.querySelectorAll('#he-tabs button').forEach(b=>b.onclick=()=>{SND.ui();HUDL.tab(b.dataset.tab);});
+[['sn','n'],['ss','s'],['sq','q']].forEach(([id,k])=>$('#he-'+id).addEventListener('input',()=>{HUDL.sens[k]=$('#he-'+id).value/100;HUDL.showSens();}));
+$('#he-reset').onclick=()=>{if(HUDL.curTab==='sens'){HUDL.sens={n:1,s:1,q:1};HUDL.showSens();return;}HUDL.data={};HUDL.qs=IS_TOUCH;$('#he-qs').checked=HUDL.qs;HUDL.apply();HUDL.select(null);const b=$('#hud-edit');b.style.left=b.style.top='';};
 $('#he-cancel').onclick=()=>HUDL.close(false);
 $('#he-save').onclick=()=>HUDL.close(true);
 $('#m-hud').onclick=()=>HUDL.open('menu');
