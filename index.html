@@ -2244,9 +2244,10 @@ buildWorld(G.arena);
 player=new Fighter(true,G.skin);enemy=new Fighter(false,'ranger');fighters.push(player,enemy);
 /* ---------------- Android app ----------------
    The website offers the APK to Android visitors; inside the app the same button appears when a
-   newer APK is published (download/version.json). The phone's back button pauses, closes a screen
+   newer release is published (download/version.json). The phone's back button pauses, closes a screen
    or, on the main menu, leaves the app. */
-const APK_URL=SITE_URL+'download/SniperDuel.apk';
+// the latest GitHub Release always serves this file name (built by .github/workflows/android-release.yml)
+const APK_URL='https://github.com/AhmedIftikhar02/Sniper-Duel-Game/releases/latest/download/SniperDuel.apk';
 (()=>{
   const b=$('#m-app');
   if(APP){
