@@ -196,10 +196,7 @@ body.killcam::before,body.killcam::after{height:9vh}
 .act:active{transform:translate(calc(var(--hx,0)*1vw),calc(var(--hy,0)*1vh)) scale(calc(var(--hs,1)*.95))}
 /* editable HUD: every [data-hud] element can be moved (vw/vh offsets), resized and faded */
 [data-hud]{transform:translate(calc(var(--hx,0)*1vw),calc(var(--hy,0)*1vh)) scale(var(--hs,1));opacity:var(--ho,1)}
-#qs-zone{position:absolute;top:0;bottom:0;right:0;width:50%;display:none;align-items:flex-start;padding-top:24vh !important;box-sizing:border-box;justify-content:center;border-left:1px dashed rgba(242,163,58,.55);
-  background:rgba(242,163,58,.07);font-family:var(--f-display);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber-hi);text-align:center;padding:0 24px}
-body.hud-edit #hud>*:not([data-hud]):not(.ctl):not(#qs-zone){display:none}
-body.hud-edit.qs-on #qs-zone{display:flex}
+body.hud-edit #hud>*:not([data-hud]):not(.ctl){display:none}
 body.hud-edit [data-hud]{pointer-events:auto;cursor:move;outline:1px dashed rgba(255,255,255,.55);outline-offset:3px;touch-action:none}
 body.hud-edit [data-hud].sel{outline:2px solid var(--amber)}
 #hud-edit{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;width:min(380px,calc(100vw - 32px));padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box}
@@ -332,7 +329,6 @@ body.touch #ammo{bottom:var(--bot)}
 
 <!-- HUD -->
 <div id="hud" hidden>
-  <div id="qs-zone">Hold here to scope · release to shoot</div>
   <div id="dmg"></div>
   <div id="scope">
     <div class="mask"></div>
@@ -402,7 +398,7 @@ body.touch #ammo{bottom:var(--bot)}
   <p class="note" style="margin:0;font-size:12px">Drag any control to move it. Drag this box by its title.</p>
   <label class="he-row">Size<input type="range" id="he-size" min="50" max="180" step="5" value="100"><output id="he-size-v">100%</output></label>
   <label class="he-row">Opacity<input type="range" id="he-op" min="10" max="100" step="5" value="100"><output id="he-op-v">100%</output></label>
-  <label class="he-qs"><input type="checkbox" id="he-qs"> Quick scope: hold the right side of the screen to scope, release to shoot</label>
+  <label class="he-qs"><input type="checkbox" id="he-qs"> Quick scope: hold the Scope button to scope, drag it to aim, release to shoot</label>
   </div>
   <div id="he-sens" hidden>
   <p class="note" style="margin:0;font-size:12px">How fast the aim moves for your finger or mouse. Saved on this device.</p>
@@ -1572,20 +1568,28 @@ canvas.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'){
     if(e.button===0){if(!document.pointerLockElement&&canvas.requestPointerLock){try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(_){}}pShoot();}
     else if(e.button===2)pScope();
-  }else if(HUDL.qs&&!qsTouch&&e.clientX>innerWidth*.5&&canAct()){
-    // quick scope: holding the right half rises and scopes at once; dragging aims; lifting the finger shoots
-    qsTouch={id:e.pointerId,x:e.clientX,y:e.clientY};qsFire=0;pScope(true);updateCtl();
   }else{touchAim={id:e.pointerId,x:e.clientX,y:e.clientY};}
 });
 let touchAim=null,qsTouch=null,qsFire=0;
-canvas.addEventListener('pointermove',e=>{
-  const t=touchAim&&e.pointerId===touchAim.id?touchAim:qsTouch&&e.pointerId===qsTouch.id?qsTouch:null;
-  if(t){aimDelta(e.clientX-t.x,e.clientY-t.y,.0042,t===qsTouch?'qs':'');t.x=e.clientX;t.y=e.clientY;}});
-['pointerup','pointercancel'].forEach(t=>canvas.addEventListener(t,e=>{
-  if(touchAim&&e.pointerId===touchAim.id)touchAim=null;
-  if(qsTouch&&e.pointerId===qsTouch.id){qsTouch=null;
-    // released before the rifle is up or the bolt has cycled: fire the moment it can (up to .9 s)
-    if(t==='pointerup'&&canAct()&&player.stance!=='hide')qsFire=.9;else{qsFire=0;}}
+canvas.addEventListener('pointermove',e=>{if(touchAim&&e.pointerId===touchAim.id){aimDelta(e.clientX-touchAim.x,e.clientY-touchAim.y,.0042,'');touchAim.x=e.clientX;touchAim.y=e.clientY;}});
+['pointerup','pointercancel'].forEach(t=>canvas.addEventListener(t,e=>{if(touchAim&&e.pointerId===touchAim.id)touchAim=null;}));
+/* quick scope on the Scope button: press rises and scopes at once, dragging the same finger aims
+   (it keeps the finger even when it slides off the button), and lifting it shoots */
+const scopeBtn=document.querySelector('.act[data-act="scope"]');
+function qsStart(e){
+  if(qsTouch||!canAct())return;
+  qsTouch={id:e.pointerId,x:e.clientX,y:e.clientY};qsFire=0;
+  try{scopeBtn.setPointerCapture(e.pointerId);}catch(_){}
+  pScope(true);updateCtl();
+}
+scopeBtn.addEventListener('pointermove',e=>{
+  if(!qsTouch||e.pointerId!==qsTouch.id)return;e.preventDefault();
+  aimDelta(e.clientX-qsTouch.x,e.clientY-qsTouch.y,.0042,'qs');qsTouch.x=e.clientX;qsTouch.y=e.clientY;});
+['pointerup','pointercancel','lostpointercapture'].forEach(t=>scopeBtn.addEventListener(t,e=>{
+  if(!qsTouch||e.pointerId!==qsTouch.id)return;qsTouch=null;
+  // released before the rifle is up or the bolt has cycled: fire the moment it can (up to .9 s)
+  qsFire=t==='pointerup'&&canAct()&&player.stance!=='hide'?.9:0;
+  if(t==='pointercancel'){player.scoped=false;updateCtl();}
 }));
 // a quick-scope release fires as soon as the operator can, then the scope closes
 function qsUpdate(dt){
@@ -1610,7 +1614,7 @@ addEventListener('keydown',e=>{
   else if(k==='w'||k==='arrowup')pStance('stand');else if(k==='s'||k==='arrowdown'||k==='c')pStance('hide');else if(k===' '||k==='f')pShoot();else if(k==='r')pReload();else if(k==='z'||k==='shift')pScope();
 });
 document.querySelectorAll('.act').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();SND.init();const a=b.dataset.act;
-  if(a==='shoot')pShoot();else if(a==='hide')pStance('hide');else if(a==='peekL')pStance('peekL');else if(a==='peekR')pStance('peekR');else if(a==='scope')pScope();else if(a==='reload')pReload();}));
+  if(a==='shoot')pShoot();else if(a==='hide')pStance('hide');else if(a==='peekL')pStance('peekL');else if(a==='peekR')pStance('peekR');else if(a==='scope'){if(HUDL.qs)qsStart(e);else pScope();}else if(a==='reload')pReload();}));
 $('#pause-btn').addEventListener('pointerdown',e=>{e.stopPropagation();setPause(true);});
 addEventListener('blur',()=>{if(G.state==='play'&&!G.paused&&!G.noAutoPause)setPause(true);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.state==='play'&&!G.paused&&!G.noAutoPause)setPause(true);});
@@ -1626,7 +1630,6 @@ const HUDL={
   apply(){
     this.els().forEach(el=>{const v=this.data[el.dataset.hud]||{};const st=el.style;
       st.setProperty('--hx',v.x||0);st.setProperty('--hy',v.y||0);st.setProperty('--hs',v.s||1);st.setProperty('--ho',v.o===undefined?1:v.o);});
-    document.body.classList.toggle('qs-on',this.qs);
   },
   item(k){return this.data[k]||(this.data[k]={x:0,y:0,s:1,o:1});},
   open(from){
