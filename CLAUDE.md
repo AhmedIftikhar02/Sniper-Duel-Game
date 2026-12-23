@@ -60,6 +60,11 @@ after it. Putting it earlier crashed the whole page once.
     MSAA). Phones default to Balanced (never below full resolution), computers to High. MSAA needs a
     restart (reloads when saved from the main menu).
   - Storage: `localStorage` keys `sniperduel-hud` (`{items, qs, sens}`) and `sniperduel-gfx`.
+- **Performance on phones (keep these):** no `backdrop-filter` on touch (blurring the live WebGL view
+  behind HUD panels was the biggest cost), frames closer than 10 ms are skipped on touch (120 Hz → 60 fps),
+  the shadow map is redrawn every `shadowEvery` frames (`renderer.shadowMap.autoUpdate=false`; set
+  `needsUpdate` when you need a fresh one), soft shadows and the muzzle-flash point light only on High,
+  and the adaptive render scale steps down fast but up only after three good seconds.
 - **Touch:** `IS_TOUCH` adds `body.touch`; keyboard hints and the pause key list are hidden on touch. At
   `max-height:480px` (phones in landscape) the main menu uses two columns so it fits.
 
