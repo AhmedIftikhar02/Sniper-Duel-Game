@@ -40,6 +40,9 @@ Online play needs the live site (or `localhost`). It does not run inside a Claud
 
 On phones and tablets: drag to aim, and use the on-screen SHOOT, HIDE, PEEK, SCOPE and RELOAD buttons. Landscape works best.
 
+- **Quick scope:** press and hold anywhere on the right half of the screen. The operator rises and scopes at once, dragging the same finger aims, and lifting it fires. If you lift before the rifle is up, the shot goes off as soon as it can. Turn it on or off in **Customize HUD**; it is on by default on touch screens.
+- **Customize HUD** (main menu, or **Edit HUD** in the pause menu): drag any control or panel to move it, and set its size (50–180%) and opacity. **Save** keeps the layout on this device, **Cancel** throws the changes away, and **Reset** goes back to the default layout.
+
 ## Tech
 A single `index.html`: Three.js r147 from jsDelivr, PeerJS 1.5.4 from cdnjs for online play, procedural models, textures and sound. No build step and no install.
 

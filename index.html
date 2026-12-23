@@ -193,7 +193,27 @@ body.killcam::before,body.killcam::after{height:9vh}
 .act.on{background:rgba(242,163,58,.85);color:#1a1104;border-color:transparent}
 .act.big{width:92px;height:92px;font-size:14px;background:rgba(200,40,44,.82);border-color:rgba(255,255,255,.35)}
 .act.big svg{width:30px;height:30px}
-.act:active{transform:scale(.95)}
+.act:active{transform:translate(calc(var(--hx,0)*1vw),calc(var(--hy,0)*1vh)) scale(calc(var(--hs,1)*.95))}
+/* editable HUD: every [data-hud] element can be moved (vw/vh offsets), resized and faded */
+[data-hud]{transform:translate(calc(var(--hx,0)*1vw),calc(var(--hy,0)*1vh)) scale(var(--hs,1));opacity:var(--ho,1)}
+#qs-zone{position:absolute;top:0;bottom:0;right:0;width:50%;display:none;align-items:flex-start;padding-top:24vh !important;box-sizing:border-box;justify-content:center;border-left:1px dashed rgba(242,163,58,.55);
+  background:rgba(242,163,58,.07);font-family:var(--f-display);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber-hi);text-align:center;padding:0 24px}
+body.hud-edit #hud>*:not([data-hud]):not(.ctl):not(#qs-zone){display:none}
+body.hud-edit.qs-on #qs-zone{display:flex}
+body.hud-edit [data-hud]{pointer-events:auto;cursor:move;outline:1px dashed rgba(255,255,255,.55);outline-offset:3px;touch-action:none}
+body.hud-edit [data-hud].sel{outline:2px solid var(--amber)}
+#hud-edit{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;width:min(380px,calc(100vw - 32px));padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box}
+#hud-edit[hidden]{display:none}
+#he-head{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:move;touch-action:none;user-select:none}
+#he-sel{font-family:var(--f-display);font-size:13px;letter-spacing:.1em;text-transform:uppercase}
+.he-row{display:grid;grid-template-columns:64px 1fr 42px;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.he-row input{width:100%;accent-color:var(--amber)}
+.he-row output{text-align:right;font-variant-numeric:tabular-nums;color:var(--text)}
+.he-qs{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text)}
+.he-qs input{accent-color:var(--amber);width:18px;height:18px}
+#hud-edit .row{display:flex;gap:8px;flex-wrap:wrap}
+#hud-edit .btn{min-height:36px;padding:0 14px;font-size:12px;flex:1}
+#hud-edit.off .he-row{opacity:.4;pointer-events:none}
 #pause-btn{position:absolute;top:calc(var(--top) + 64px);right:var(--gut-r);width:40px;height:40px;border-radius:4px;pointer-events:auto;display:flex;align-items:center;justify-content:center}
 body.desk .act{width:54px;height:54px}
 body.desk .act.big{width:72px;height:72px}
@@ -269,6 +289,7 @@ body.touch #ammo{bottom:var(--bot)}
       <button class="btn" id="m-chars">Operator</button>
       <button class="btn" id="m-arena">Arena &amp; difficulty</button>
       <button class="btn" id="m-help">Controls</button>
+      <button class="btn" id="m-hud">Customize HUD</button>
     </div>
     <div class="loadout" id="loadout"></div>
   </div>
@@ -307,6 +328,7 @@ body.touch #ammo{bottom:var(--bot)}
 
 <!-- HUD -->
 <div id="hud" hidden>
+  <div id="qs-zone">Hold here to scope · release to shoot</div>
   <div id="dmg"></div>
   <div id="scope">
     <div class="mask"></div>
@@ -329,12 +351,12 @@ body.touch #ammo{bottom:var(--bot)}
   <svg id="xhair" viewBox="0 0 34 34" aria-hidden="true"><g stroke="#fff" stroke-width="2" stroke-linecap="round" style="filter:drop-shadow(0 0 1px #000)"><line x1="17" y1="3" x2="17" y2="11"/><line x1="17" y1="23" x2="17" y2="31"/><line x1="3" y1="17" x2="11" y2="17"/><line x1="23" y1="17" x2="31" y2="17"/></g><circle cx="17" cy="17" r="1.6" fill="#ff3b30"/></svg>
   <div id="hitm"><i></i><i></i><i></i><i></i></div>
 
-  <div class="hp-card panel" id="hp-you">
+  <div class="hp-card panel" id="hp-you" data-hud="hpYou" data-name="Your health">
     <div class="hp-head"><span id="you-name">You</span><small>You</small></div>
     <div class="hp-bar"><i class="chip-trail" id="you-trail"></i><i class="fill" id="you-fill"></i><b id="you-hp">100</b></div>
     <div class="pips" id="you-pips"><i></i><i></i></div>
   </div>
-  <div class="hp-card panel" id="hp-foe">
+  <div class="hp-card panel" id="hp-foe" data-hud="hpFoe" data-name="Rival health">
     <div class="hp-head"><small id="foe-tag">Rival</small><span id="foe-name">Rival</span></div>
     <div class="hp-bar foe"><i class="chip-trail" id="foe-trail"></i><i class="fill" id="foe-fill"></i><b id="foe-hp">100</b></div>
     <div class="row" style="justify-content:space-between"><div class="pips" id="foe-pips"><i></i><i></i></div><div class="mini-ammo" id="foe-ammo"></div></div>
@@ -348,7 +370,7 @@ body.touch #ammo{bottom:var(--bot)}
   <div id="banner"></div>
   <div id="toast"></div>
 
-  <div id="ammo" class="panel">
+  <div id="ammo" class="panel" data-hud="ammo" data-name="Ammo">
     <div class="rounds" id="rounds"></div>
     <div class="res"><span id="reserve">15</span><small>Reserve</small></div>
     <div id="reload-bar"><i id="reload-fill"></i></div>
@@ -356,16 +378,26 @@ body.touch #ammo{bottom:var(--bot)}
   <div id="hint"><kbd>Mouse</kbd> aim · <kbd>LMB</kbd> shoot · <kbd>RMB</kbd> scope · <kbd>E</kbd> hide / rise · <kbd>A</kbd>/<kbd>D</kbd> peek · <kbd>R</kbd> reload · <kbd>Esc</kbd> pause</div>
 
   <div class="ctl" id="ctl-left">
-    <button class="act" data-act="peekL" aria-label="Peek left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg>Peek<span class="k">A</span></button>
-    <button class="act" data-act="hide" aria-label="Hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="9"/><path d="M9 11V7a3 3 0 016 0v4"/></svg>Hide<span class="k">E</span></button>
-    <button class="act" data-act="peekR" aria-label="Peek right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5l7 7-7 7"/></svg>Peek<span class="k">D</span></button>
+    <button class="act" data-act="peekL" data-hud="peekL" aria-label="Peek left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg>Peek<span class="k">A</span></button>
+    <button class="act" data-act="hide" data-hud="hide" aria-label="Hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="9"/><path d="M9 11V7a3 3 0 016 0v4"/></svg>Hide<span class="k">E</span></button>
+    <button class="act" data-act="peekR" data-hud="peekR" aria-label="Peek right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5l7 7-7 7"/></svg>Peek<span class="k">D</span></button>
   </div>
   <div class="ctl" id="ctl-right">
-    <button class="act" data-act="reload" aria-label="Reload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5"/></svg>Reload<span class="k">R</span></button>
-    <button class="act" data-act="scope" aria-label="Scope"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg>Scope<span class="k">RMB</span></button>
-    <button class="act big" data-act="shoot" aria-label="Shoot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>Shoot<span class="k">LMB</span></button>
+    <button class="act" data-act="reload" data-hud="reload" aria-label="Reload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5"/></svg>Reload<span class="k">R</span></button>
+    <button class="act" data-act="scope" data-hud="scope" aria-label="Scope"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg>Scope<span class="k">RMB</span></button>
+    <button class="act big" data-act="shoot" data-hud="shoot" aria-label="Shoot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>Shoot<span class="k">LMB</span></button>
   </div>
-  <button id="pause-btn" class="panel" aria-label="Pause"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></button>
+  <button id="pause-btn" class="panel" aria-label="Pause" data-hud="pause"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></button>
+</div>
+
+<!-- HUD EDITOR -->
+<div id="hud-edit" class="panel off" hidden>
+  <div id="he-head"><span class="eyebrow">Edit HUD</span><span id="he-sel">Tap a control</span></div>
+  <p class="note" style="margin:0;font-size:12px">Drag any control to move it. Drag this box by its title.</p>
+  <label class="he-row">Size<input type="range" id="he-size" min="50" max="180" step="5" value="100"><output id="he-size-v">100%</output></label>
+  <label class="he-row">Opacity<input type="range" id="he-op" min="10" max="100" step="5" value="100"><output id="he-op-v">100%</output></label>
+  <label class="he-qs"><input type="checkbox" id="he-qs"> Quick scope: hold the right side of the screen to scope, release to shoot</label>
+  <div class="row"><button class="btn" id="he-reset" type="button">Reset</button><button class="btn" id="he-cancel" type="button">Cancel</button><button class="btn primary" id="he-save" type="button">Save</button></div>
 </div>
 
 <!-- PAUSE -->
@@ -373,7 +405,7 @@ body.touch #ammo{bottom:var(--bot)}
   <div class="box panel">
     <span class="eyebrow">Paused</span><h2>Hold position</h2>
     <div class="keys" id="keys-pause"></div>
-    <div class="row"><button class="btn primary" id="p-resume">Resume</button><button class="btn" id="p-restart">Restart match</button><button class="btn" id="p-sound">Sound: on</button><button class="btn" id="p-quit">Main menu</button></div>
+    <div class="row"><button class="btn primary" id="p-resume">Resume</button><button class="btn" id="p-restart">Restart match</button><button class="btn" id="p-sound">Sound: on</button><button class="btn" id="p-hud">Edit HUD</button><button class="btn" id="p-quit">Main menu</button></div>
   </div>
 </section>
 
@@ -1524,17 +1556,36 @@ canvas.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'){
     if(e.button===0){if(!document.pointerLockElement&&canvas.requestPointerLock){try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(_){}}pShoot();}
     else if(e.button===2)pScope();
+  }else if(HUDL.qs&&!qsTouch&&e.clientX>innerWidth*.5&&canAct()){
+    // quick scope: holding the right half rises and scopes at once; dragging aims; lifting the finger shoots
+    qsTouch={id:e.pointerId,x:e.clientX,y:e.clientY};qsFire=0;pScope(true);updateCtl();
   }else{touchAim={id:e.pointerId,x:e.clientX,y:e.clientY};}
 });
-let touchAim=null;
-canvas.addEventListener('pointermove',e=>{if(touchAim&&e.pointerId===touchAim.id){aimDelta(e.clientX-touchAim.x,e.clientY-touchAim.y,.0042);touchAim.x=e.clientX;touchAim.y=e.clientY;}});
-['pointerup','pointercancel'].forEach(t=>canvas.addEventListener(t,e=>{if(touchAim&&e.pointerId===touchAim.id)touchAim=null;}));
+let touchAim=null,qsTouch=null,qsFire=0;
+canvas.addEventListener('pointermove',e=>{
+  const t=touchAim&&e.pointerId===touchAim.id?touchAim:qsTouch&&e.pointerId===qsTouch.id?qsTouch:null;
+  if(t){aimDelta(e.clientX-t.x,e.clientY-t.y,.0042);t.x=e.clientX;t.y=e.clientY;}});
+['pointerup','pointercancel'].forEach(t=>canvas.addEventListener(t,e=>{
+  if(touchAim&&e.pointerId===touchAim.id)touchAim=null;
+  if(qsTouch&&e.pointerId===qsTouch.id){qsTouch=null;
+    // released before the rifle is up or the bolt has cycled: fire the moment it can (up to .9 s)
+    if(t==='pointerup'&&canAct()&&player.stance!=='hide')qsFire=.9;else{qsFire=0;}}
+}));
+// a quick-scope release fires as soon as the operator can, then the scope closes
+function qsUpdate(dt){
+  if(qsFire<=0)return;
+  if(!canAct()||player.stance==='hide'||qsTouch){qsFire=0;return;}
+  qsFire-=dt;
+  if(player.ready()&&player.bolt<=0&&!player.reloading){qsFire=0;pShoot();player.scoped=false;updateCtl();}
+  else if(qsFire<=0){player.scoped=false;updateCtl();}
+}
 addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('touchmove',e=>{if(e.target===canvas||e.target.closest('#hud'))e.preventDefault();},{passive:false});
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&G.state==='play'&&!G.paused&&!IS_TOUCH&&TM.phase!=='over'&&lockLostPause)setPause(true);});
 let lockLostPause=true;
 addEventListener('keydown',e=>{
   SND.init();
+  if(HUDL.on){if(e.key==='Escape')HUDL.close(false);return;}
   if(e.key==='Escape'){if(G.state==='play')setPause(!G.paused);else if(['chars','arenas','help'].includes(G.state))show('menu');else if(G.state==='online')NET.back();return;}
   if(G.state==='menu'&&e.key==='Enter'){deploy();return;}
   if(G.state!=='play'||G.paused||e.repeat)return;
@@ -1547,6 +1598,76 @@ document.querySelectorAll('.act').forEach(b=>b.addEventListener('pointerdown',e=
 $('#pause-btn').addEventListener('pointerdown',e=>{e.stopPropagation();setPause(true);});
 addEventListener('blur',()=>{if(G.state==='play'&&!G.paused&&!G.noAutoPause)setPause(true);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.state==='play'&&!G.paused&&!G.noAutoPause)setPause(true);});
+
+/* ---------------- editable HUD ----------------
+   Each [data-hud] element keeps its default place in the layout; the editor stores an offset in vw/vh
+   (so a layout survives rotation and other screen sizes), a size and an opacity. Saved per device. */
+const HUDL={
+  data:{},qs:IS_TOUCH,on:false,sel:null,drag:null,from:'menu',backup:null,
+  els(){return [...document.querySelectorAll('[data-hud]')];},
+  load(){try{const j=JSON.parse(localStorage.getItem('sniperduel-hud')||'null');if(j&&typeof j==='object'){this.data=j.items&&typeof j.items==='object'?j.items:{};if(typeof j.qs==='boolean')this.qs=j.qs;}}catch(_){}this.apply();},
+  store(){try{localStorage.setItem('sniperduel-hud',JSON.stringify({items:this.data,qs:this.qs}));}catch(_){}},
+  apply(){
+    this.els().forEach(el=>{const v=this.data[el.dataset.hud]||{};const st=el.style;
+      st.setProperty('--hx',v.x||0);st.setProperty('--hy',v.y||0);st.setProperty('--hs',v.s||1);st.setProperty('--ho',v.o===undefined?1:v.o);});
+    document.body.classList.toggle('qs-on',this.qs);
+  },
+  item(k){return this.data[k]||(this.data[k]={x:0,y:0,s:1,o:1});},
+  open(from){
+    if(this.on)return;SND.init();this.on=true;this.from=from;this.backup=JSON.stringify({items:this.data,qs:this.qs});
+    screens.forEach(k=>$('#scr-'+k).hidden=true);
+    if(from==='menu')G.state='hudedit';
+    $('#hud').hidden=false;document.body.classList.add('hud-edit');$('#hud-edit').hidden=false;
+    $('#he-qs').checked=this.qs;this.select(null);
+  },
+  close(save){
+    if(!this.on)return;
+    if(save)this.store();else{const b=JSON.parse(this.backup);this.data=b.items;this.qs=b.qs;}
+    this.apply();this.on=false;this.drag=null;this.select(null);
+    document.body.classList.remove('hud-edit');$('#hud-edit').hidden=true;
+    if(this.from==='pause'){$('#scr-pause').hidden=false;}else show('menu');
+    toast(save?'HUD saved':'Changes discarded');
+  },
+  select(el){
+    this.els().forEach(x=>x.classList.toggle('sel',x===el));this.sel=el?el.dataset.hud:null;
+    $('#hud-edit').classList.toggle('off',!el);
+    $('#he-sel').textContent=el?(el.dataset.name||el.getAttribute('aria-label')||this.sel):'Tap a control';
+    const v=el?this.item(this.sel):{s:1,o:1};
+    $('#he-size').value=Math.round(v.s*100);$('#he-op').value=Math.round(v.o*100);this.labels();
+  },
+  labels(){$('#he-size-v').textContent=$('#he-size').value+'%';$('#he-op-v').textContent=$('#he-op').value+'%';},
+  // keep a moved control on screen
+  keepIn(el){
+    const v=this.item(el.dataset.hud),r=el.getBoundingClientRect(),m=4;let dx=0,dy=0;
+    if(r.left<m)dx=m-r.left;else if(r.right>innerWidth-m)dx=innerWidth-m-r.right;
+    if(r.top<m)dy=m-r.top;else if(r.bottom>innerHeight-m)dy=innerHeight-m-r.bottom;
+    if(dx||dy){v.x+=dx/innerWidth*100;v.y+=dy/innerHeight*100;this.apply();}
+  }
+};
+document.addEventListener('pointerdown',e=>{
+  if(!HUDL.on)return;const el=e.target.closest('[data-hud]');if(!el)return;
+  e.preventDefault();e.stopPropagation();HUDL.select(el);HUDL.drag={id:e.pointerId,x:e.clientX,y:e.clientY,el};
+},true);
+document.addEventListener('pointermove',e=>{
+  const d=HUDL.drag;if(!HUDL.on||!d||e.pointerId!==d.id)return;e.preventDefault();
+  if(d.box){const b=$('#hud-edit');d.bx+=e.clientX-d.x;d.by+=e.clientY-d.y;b.style.left=d.bx+'px';b.style.top=d.by+'px';}
+  else{const v=HUDL.item(d.el.dataset.hud);v.x+=(e.clientX-d.x)/innerWidth*100;v.y+=(e.clientY-d.y)/innerHeight*100;HUDL.apply();}
+  d.x=e.clientX;d.y=e.clientY;
+},true);
+['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,e=>{const d=HUDL.drag;if(d&&e.pointerId===d.id){if(!d.box)HUDL.keepIn(d.el);HUDL.drag=null;}},true));
+$('#he-head').addEventListener('pointerdown',e=>{
+  e.preventDefault();const r=$('#hud-edit').getBoundingClientRect();
+  HUDL.drag={id:e.pointerId,x:e.clientX,y:e.clientY,box:true,bx:r.left+r.width/2,by:r.top+r.height/2};});
+$('#he-size').addEventListener('input',()=>{if(!HUDL.sel)return;HUDL.item(HUDL.sel).s=$('#he-size').value/100;HUDL.labels();HUDL.apply();});
+$('#he-size').addEventListener('change',()=>{const el=document.querySelector('[data-hud].sel');if(el)HUDL.keepIn(el);});
+$('#he-op').addEventListener('input',()=>{if(!HUDL.sel)return;HUDL.item(HUDL.sel).o=$('#he-op').value/100;HUDL.labels();HUDL.apply();});
+$('#he-qs').addEventListener('change',()=>{HUDL.qs=$('#he-qs').checked;HUDL.apply();});
+$('#he-reset').onclick=()=>{HUDL.data={};HUDL.qs=IS_TOUCH;$('#he-qs').checked=HUDL.qs;HUDL.apply();HUDL.select(null);const b=$('#hud-edit');b.style.left=b.style.top='';};
+$('#he-cancel').onclick=()=>HUDL.close(false);
+$('#he-save').onclick=()=>HUDL.close(true);
+$('#m-hud').onclick=()=>HUDL.open('menu');
+$('#p-hud').onclick=()=>{$('#scr-pause').hidden=true;HUDL.open('pause');};
+HUDL.load();
 
 /* ---------------- UI ---------------- */
 const screens=['menu','chars','arenas','loading','pause','result','help','online'];
@@ -2073,6 +2194,7 @@ function tick(dt){
     if(G.state==='play')TM.update(g);
     if(G.state==='play'&&!G.paused&&!NET.on)AI.update(g);
     if(NET.on)NET.update(dt);
+    if(G.state==='play'&&!G.paused)qsUpdate(dt);
     player.update(g);enemy.update(g);FX.update(g);BLOOD.update(g);KC.update(dt);
   }
   updateCamera(live?dt:0);updateHUD(dt);
